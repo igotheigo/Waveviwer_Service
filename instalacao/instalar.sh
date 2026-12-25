@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=6e46d25e0e8449081c5943b8f2282d3e617c3184
+REV=420d025592127c09189209ab3ad7211e3a9ef724
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -64,8 +64,8 @@ b6a42c74ee287cb015891e6b9514e87ee2883338c78feec1c651d41cb5b7a869  requirements.t
 c84a96f6d8a2e60d9bcd4669322c53853943723aacb79c93df1c4f1187204f0d  static/Waveviwer.apk
 e37fc2e826be2003aa62840de4840f6bda8be2dde4e8c5a58125e38a2d88d869  static/css/base.css
 7abd5f8e34bcb5cbb51bfe079ee521aeda05332e094a0f2c035eb48fae51fab0  static/css/telas.css
-28a65c96d69fd1f57fca594c60556b02899d387e34b3d998e65d1a426786104a  static/css/tocador.css
-6cc8effb04bd989f19cbabb5c9dfbce71c0261dc4f2ecac070dd421a649c5105  static/css/tv.css
+d2665f625eddee5133c143f167b5e5bd19503621d357cfab8f3494b47602d297  static/css/tocador.css
+ca5d04b9294fdab7969b40549b374e7806edfdd89bacd2365c0e7ad4fc01782d  static/css/tv.css
 2be1560963c151114006c930977c60d4516020a5190071ef70e554ef58a46779  static/css/vitrola.css
 6a48b0e7516c27d8bdd7b69609447f6207a948153a7a21932549bc06e03bd9c8  static/icones/apple-180.png
 b6925bd718d65ecebc0100e8f09a06c16673f1d2594d755be7f2295ff4f1b660  static/icones/icone-192.png
@@ -73,20 +73,20 @@ b6925bd718d65ecebc0100e8f09a06c16673f1d2594d755be7f2295ff4f1b660  static/icones/
 0722eccd2aed167a6f738ef1cc329a6febaf7b73d8b7ef5b29bee37aab65012a  static/icones/icone-mascara-512.png
 ab8e623dfa87e4505acb7675e6ababdad4116bdeb53fcd8ff2cda514f9d38ab2  static/icones/icone.svg
 0ffbbe3a30490aad850176cc12d1dee2e0f67161c0025f03b0a3b67ed068510a  static/index.html
-63d3fbcb893dbd8b48cb486d09ea1b883d506a745373dd20da71782cf6b1e56f  static/js/ajustes.js
+79424ba5ed72dd9379c71c7c61f1bdba391aedb062b617732dce5d94e5b475e8  static/js/ajustes.js
 f0f383b39264e58e13848d60fa4bde24be76805888920ed6eadcc36388d00306  static/js/app.js
 4ed1d3636b005960e40d4436649d9aada723d8e7adf4775bd9299d321c88ea8e  static/js/braco.js
 0d1ef571793f07ba8ee3432fcc74505ded1d4dd2bd03d15d56ea5b128ffac2a2  static/js/gosto.js
-1671161003a9b03178fbc29d952994ee19d61605bdc36092f70d9f8e7f8c854c  static/js/lados.js
+5d6c22bdeece6815f3134d995a6e3cf6c96ee6fafb86d3f875de603f1cb55b7a  static/js/lados.js
 099f4deedf5aabdefc9cc672179877d8760a265b00184ec250df98e59982677e  static/js/mola.js
 b51e9a194251a7fb971e88be711122f7e0050828447594124f9467706c1ebdb5  static/js/nucleo.js
 b92deef1fe370e71fecc63abc891520685693be2cc9811361731242e49d8d68f  static/js/playlists.js
 e4fa35804cc66147e104a9a516cc7af109f7c35ef1e70b37370543a2809eb93e  static/js/som.js
-a6df8dc19d943200738d104bb67582cf5af4c4bf0696a42e1101eb527a08e5a6  static/js/tocador.js
+18c35e8e85af2c625c8a8b8101e865155390b5896988655494614133f671ab09  static/js/tocador.js
 033215a47c8a6e6a32d7dd05dd0edcbe57766b97f2a9bb4e0cd096a2a8d304be  static/js/tv.js
 8a6d24a6cd496b4568c76dbd716b6b1f312e65d3a225c63c90a08e8d3f83c9ee  static/js/vitrola.js
 f766bad3e3398c690024eee2d8840617f8e6cd7f841df7f31ff805b45d6fa194  static/manifest.webmanifest
-ef23f212714096149fa8de6c906136a16ab1727e073f38235fd512d3666812f4  static/sw.js
+c1eaf7ef8d19ae8ceb845faac4efaeb117ed1b63232faa8911a7cc9ee6e4abfe  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
