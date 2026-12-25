@@ -17,6 +17,9 @@ ALBUNS = [
     ("Neblina/Serra Dupla", "Neblina", "Serra Dupla", 2012, "flac1644", ["Subida", "Mirante"], "serra", "pasta", True),
     ("Cometa Manco/Misto Quente", "Cometa Manco", "Misto Quente", 2005, "misto", ["Chapa", "Queijo", "Guardanapo"], "misto", None, True),
 ]
+# para os lados e os dois discos: poucos segundos por faixa
+DUPLO = [("Trio Meridiano/Dois Andares", "Trio Meridiano", "Dois Andares", 1979, "flac1644", ["D1:Portão", "D1:Corredor", "D1:Escada", "D1:Varanda", "D2:Quarto", "D2:Janela", "D2:Sótão", "D2:Telhado"], "linha", "pasta", True),
+         ("Neblina/Compacto", "Neblina", "Compacto", 2012, "flac1644", ["Subida", "Mirante", "Descida", "Vale"], "serra", "pasta", True)]
 COD = {"flac2496": ("flac", ["-ar", "96000", "-sample_fmt", "s32", "-c:a", "flac"]), "flac2444": ("flac", ["-ar", "44100", "-sample_fmt", "s32", "-c:a", "flac"]), "flac1644": ("flac", ["-ar", "44100", "-sample_fmt", "s16", "-c:a", "flac"]),
        "flac24192": ("flac", ["-ar", "192000", "-sample_fmt", "s32", "-c:a", "flac"]),
        "mp3320": ("mp3", ["-ar", "44100", "-c:a", "libmp3lame", "-b:a", "320k"]), "mp3vbr": ("mp3", ["-ar", "44100", "-c:a", "libmp3lame", "-q:a", "2"]),
@@ -89,20 +92,24 @@ def criar(raiz, segundos=6, albuns=None, extras=True):
             capa(cp, img)
         if onde == "pasta":
             capa(cp, d / "cover.jpg")
+        conta = {}
         for i, t in enumerate(faixas, 1):
+            no_disco = int(t[1]) if t[:1] == "D" and t[2:3] == ":" else 0      # "D2:Nome" = disco 2, com os numeros recomecando
+            t = t[3:] if no_disco else t
+            conta[no_disco] = conta.get(no_disco, 0) + 1
             f = fmt if fmt != "misto" else ("flac1644" if i < 3 else "mp3320")
             ext, args = COD[f]
             sub = d / ("CD%d" % (1 if i == 1 else 2)) if nome == "Serra Dupla" else d
             sub.mkdir(exist_ok=True)
-            arq = sub / (("%02d - %s.%s" % (i, t, ext)) if tags else "%s - %s - %02d %s.%s" % (art, nome, i, t, ext))
+            arq = sub / (("%d-%02d - %s.%s" % (no_disco, conta[no_disco], t, ext)) if no_disco else ("%02d - %s.%s" % (i, t, ext)) if tags else "%s - %s - %02d %s.%s" % (art, nome, i, t, ext))
             dur = segundos * (1 + 0.13 * ((i * 7 + a) % 5))
             cmd = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=%d:sample_rate=48000:duration=%.2f,volume=0.5" % (180 + 40 * i + 25 * a, dur)]
             if onde == "dentro":
                 cmd += ["-i", str(img), "-map", "0:a", "-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"]
             cmd += args + ["-ac", "2"]
             if tags:
-                disco = i if nome == "Serra Dupla" else 1
-                for k, v in (("title", t), ("artist", art), ("album_artist", art), ("album", nome), ("date", ano), ("track", 1 if nome == "Serra Dupla" else "%d/%d" % (i, len(faixas))), ("disc", disco), ("genre", "Teste")):
+                disco = i if nome == "Serra Dupla" else no_disco or 1
+                for k, v in (("title", t), ("artist", art), ("album_artist", art), ("album", nome), ("date", ano), ("track", 1 if nome == "Serra Dupla" else conta[no_disco] if no_disco else "%d/%d" % (i, len(faixas))), ("disc", disco), ("genre", "Teste")):
                     cmd += ["-metadata", "%s=%s" % (k, v)]
             else:
                 cmd += ["-map_metadata", "-1"]

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Waveviwer</title>
+<!-- Tela do app: endereco do servidor (1a vez, trocar, ou quando o servidor nao abre). So setas e OK bastam: o endereco ja vem escrito. -->
+<style>
+  :root { --fundo: #17324d; --texto: #f3f6fb; --texto2: #b4c3d4; --forte: #ff8e5e; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--fundo); color: var(--texto); font: clamp(16px, 1.75vw, 42px)/1.45 system-ui, Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { display: grid; grid-template-columns: auto minmax(0, 26rem); justify-content: center; align-content: center; align-items: center; gap: 4rem; padding: 2rem 3rem; }
+  svg { width: min(38vw, 56vh); }
+  h1 { font-size: 2.4rem; letter-spacing: -.03em; line-height: 1.1; margin-bottom: .5rem; }
+  p { color: var(--texto2); margin-bottom: 1.1rem; }
+  label { display: block; font-size: .9rem; color: var(--texto2); margin-bottom: .35rem; }
+  input { width: 100%; min-height: 3.1rem; padding: 0 1rem; border-radius: .9rem; border: 1px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .1); color: var(--texto); font: inherit; }
+  button { width: 100%; min-height: 3.2rem; margin-top: .9rem; border: 0; border-radius: 1.6rem; background: var(--forte); color: #2a0f04; font: inherit; font-weight: 650; }
+  :focus { outline: .22rem solid var(--texto); outline-offset: .22rem; }
+  button:disabled { opacity: .55; }
+  .erro { color: #ffd9c9; margin-bottom: 1rem; } .erro:empty { display: none; }
+  @media (max-width: 640px) { body { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; padding: 1.4rem; } svg { width: 9rem; } }
+</style>
+</head>
+<body>
+  <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="#121113"/><g fill="none" stroke="#fff" stroke-opacity=".09"><circle cx="100" cy="100" r="88"/><circle cx="100" cy="100" r="78"/><circle cx="100" cy="100" r="68"/><circle cx="100" cy="100" r="58"/><circle cx="100" cy="100" r="48"/></g><circle cx="100" cy="100" r="46" fill="#ffd9a0"/><path d="M55.500 111.700C64 108 66 91 76 91s14 18 24 18 14-18 24-18 12 17 20.500 20.700A46 46 0 0 1 55.500 111.700z" fill="#17324d"/><circle cx="100" cy="100" r="4" fill="#ff8e5e"/></svg>
+  <form id="f" autocomplete="off">
+    <h1>Waveviwer</h1>
+    <p id="sub">Confira o endereço do servidor e aperte Conectar. O Tailscale precisa estar ligado neste aparelho.</p>
+    <p class="erro" id="erro" role="alert"></p>
+    <label for="url">Endereço do servidor</label>
+    <input id="url" type="url" inputmode="url" spellcheck="false" autocapitalize="off">
+    <button id="ok" type="submit">Conectar</button>
+  </form>
+<script>
+  var app = window.WaveApp, q = new URLSearchParams(location.search), $ = function (i) { return document.getElementById(i); }, salvo = app ? app.endereco() : '';
+  $('url').value = (salvo || 'http://100.80.17.50:4535').replace(/\/$/, '');
+  if (q.get('erro')) { $('sub').textContent = 'Não consegui abrir o servidor.'; $('erro').textContent = 'Veja se o Tailscale está ligado e se o servidor está no ar. Depois aperte Conectar.'; }
+  if (q.get('trocar')) $('sub').textContent = 'Trocar o endereço do servidor.';
+  $('f').onsubmit = function (e) {
+    e.preventDefault(); var u = $('url').value.trim().replace(/\/+$/, ''), b = $('ok'), feito = false;
+    if (u && !/^https?:\/\//i.test(u)) u = 'http://' + u;
+    if (!/^https?:\/\/[^\s/]+$/i.test(u)) { $('erro').textContent = 'O endereço parece errado. Exemplo: http://100.80.17.50:4535'; return; }
+    b.disabled = true; b.textContent = 'Conectando'; $('erro').textContent = '';
+    function fim(bom) {
+      if (feito) return; feito = true; clearTimeout(t); b.disabled = false; b.textContent = 'Conectar'; b.focus();
+      if (bom) { if (app) app.salvar(u); else location.href = u; } else $('erro').textContent = 'Não achei o Waveviwer nesse endereço. Confira o endereço e se o Tailscale está ligado.';
+    }
+    var t = setTimeout(function () { fim(false); }, 9000);
+    fetch(u + '/healthz', { mode: 'no-cors', cache: 'no-store' }).then(function () { fim(true); }).catch(function () { fim(false); });
+  };
+  /* setas entre o campo e o botao */
+  addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); $('ok').focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); $('url').focus(); } });
+  $('ok').focus();
+</script>
+</body>
+</html>

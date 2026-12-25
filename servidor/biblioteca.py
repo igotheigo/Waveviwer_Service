@@ -5,6 +5,7 @@ Regras que importam:
 - Etiqueta ruim ou ausente (Bandcamp avulso): titulo, numero e artista saem do nome do arquivo e da pasta.
 - O album guarda o mesmo id quando as etiquetas mudam ou os arquivos sao movidos: o lugar onde a pessoa parou nao se perde.
 """
+import functools
 import hashlib
 import io
 import json
@@ -30,12 +31,26 @@ MIME = {"FLAC": "audio/flac", "MP3": "audio/mpeg", "AAC": "audio/mp4", "Opus": "
 IMAGENS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp")
 NOMES_CAPA = ("cover", "folder", "front", "capa", "album", "albumart", "artwork")
 DISCO_RE = re.compile(r"^(?:cd|disc|disco|disk|vol|volume|lado|side)[\s._#-]*([0-9]{1,2}|[a-d])\b", re.I)
+# "Album (Disc 1)", "Album [CD 2: Bonus]", "Album - Disco Dois", "Album CD1": o disco escrito no fim do nome do album ou da pasta
+_QUAL = r"(\d{1,2}|one|two|three|four|um|dois|tr[eê]s|quatro|iv|i{1,3})"
+DISCO_FIM = re.compile(r"^(.*?[^\s\-–—,:])\s*(?:[(\[]\s*(?:cd|dis[ck]o?)\s*[#.]?\s*%s\b[^)\]]*[)\]]|\s*[-–—,:]\s*(?:cd|dis[ck]o?)\s*#?\s*%s\b.*|\s(?:cd|dis[ck])\s*(\d{1,2}))\s*$" % (_QUAL, _QUAL), re.I)
+_NUMERO = {"one": 1, "um": 1, "i": 1, "two": 2, "dois": 2, "ii": 2, "three": 3, "tres": 3, "iii": 3, "four": 4, "quatro": 4, "iv": 4}
 Image.MAX_IMAGE_PIXELS = 120_000_000
 
 
 def sem_acento(s):
     s = unicodedata.normalize("NFKD", s or "")
     return re.sub(r"\s+", " ", "".join(c for c in s if not unicodedata.combining(c)).casefold()).strip()
+
+
+@functools.lru_cache(maxsize=20000)
+def sem_disco(nome):
+    """'Mellon Collie (Disc 2)' -> ('Mellon Collie', 2). Sem disco no nome: (nome, 0)."""
+    m = DISCO_FIM.match(nome or "")
+    if not m:
+        return nome, 0
+    q = sem_acento(m[2] or m[3] or m[4])
+    return m[1], int(q) if q.isdigit() else _NUMERO[q]
 
 
 def _num(v):
@@ -140,7 +155,20 @@ def _da_pasta(pasta):
 
 def raiz_de(rel):
     d = os.path.dirname(rel)
-    return os.path.dirname(d) if DISCO_RE.match(os.path.basename(d)) else d
+    if DISCO_RE.match(os.path.basename(d)):
+        return os.path.dirname(d)
+    nome, n = sem_disco(os.path.basename(d))                   # "Album CD1" e "Album CD2", lado a lado, sao o mesmo album
+    return os.path.join(os.path.dirname(d), nome) if n else d
+
+
+def disco_de(f):
+    """Em que disco a faixa esta. Vale a etiqueta; quando ela falta ou diz 1 em tudo, vale o nome do album, da pasta ou do arquivo."""
+    if f["disco"] > 1:
+        return f["disco"]
+    pasta = os.path.basename(os.path.dirname(f["rel"]))
+    m = DISCO_RE.match(pasta)
+    da_pasta = (int(m[1]) if m[1].isdigit() else "abcd".index(m[1].lower()) + 1) if m else sem_disco(pasta)[1]
+    return sem_disco(f["et"]["album"])[1] or da_pasta or _do_nome(f["rel"]).get("disco", 0) or 1
 
 
 def ler(cheio, rel):
@@ -279,7 +307,8 @@ def agrupar(faixas):
     """faixas: dicts com id, rel, nome, artista, disco, n, codec, et. Devolve listas de faixas, uma por album."""
     nomes, soltas, titulos = defaultdict(list), defaultdict(list), defaultdict(set)
     for f in faixas:
-        r, alb = raiz_de(f["rel"]), sem_acento(f["et"]["album"])
+        f["disco"] = disco_de(f)
+        r, alb = raiz_de(f["rel"]), sem_acento(sem_disco(f["et"]["album"])[0])
         titulos[r].add(alb)
         if alb:
             nomes[alb].append(f)
@@ -292,6 +321,10 @@ def agrupar(faixas):
     def natural(f):
         return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", sem_acento(f["rel"]))]
     for g in grupos:
+        centenas = {f["n"] // 100 for f in g}
+        if len(centenas) > 1 and centenas == set(range(1, len(centenas) + 1)) and {f["disco"] for f in g} == {1}:      # 101, 102... 201, 202...
+            for f in g:
+                f["disco"] = f["n"] // 100
         g.sort(key=lambda f: (f["disco"], f["n"] or 9999, natural(f)))
     return grupos
 
@@ -303,7 +336,7 @@ def ficha(fs):
         return Counter(vs).most_common(1)[0][0] if vs else ""
     r = raiz_de(fs[0]["rel"])
     p = _da_pasta(r) if r else {"artista": "", "album": "", "ano": 0}
-    nome = comum(f["et"]["album"] for f in fs) or p["album"] or "Faixas soltas"
+    nome = comum(sem_disco(f["et"]["album"])[0] for f in fs) or p["album"] or "Faixas soltas"
     aa = comum(f["et"]["albumartista"] for f in fs)
     if not aa:
         arts = {sem_acento(f["artista"]) for f in fs if f["artista"]}
@@ -549,7 +582,8 @@ class Varredura:
             vivos.add(aid)
             for f in g:
                 foi[f["id"]] = (aid, g)
-            db.executemany("UPDATE faixas SET album_id=?, pos=? WHERE id=? AND (album_id IS NOT ? OR pos IS NOT ?)", [(aid, p, f["id"], aid, p) for p, f in enumerate(g)])
+            db.executemany("UPDATE faixas SET album_id=?, pos=?, disco_certo=? WHERE id=? AND (album_id IS NOT ? OR pos IS NOT ? OR disco_certo IS NOT ?)",
+                           [(aid, p, f["disco"], f["id"], aid, p, f["disco"]) for p, f in enumerate(g)])
             if capas:
                 db.commit()
                 self._capa(db, aid, g, atuais.get(aid), fi)

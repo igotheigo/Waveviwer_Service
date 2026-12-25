@@ -2,6 +2,7 @@
 import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, confirma, el, esc, folha, guardarPrefs, ic, pinta, plural, prefs, tamanho } from './nucleo.js';
 import { som } from './som.js';
 import { Vitrola } from './vitrola.js';
+import { escolhaTV, escolherTV } from './tv.js';
 
 const campo = (nome, id, extra = '') => `<label class="campo"><span>${nome}</span><input id="${id}" name="${id}" autocapitalize="none" spellcheck="false" required ${extra}></label>`;
 async function enviarForm(f, fn) {             // erro aparece junto do formulario, e o botao trava enquanto envia
@@ -28,15 +29,17 @@ export function telaEntrar(raiz, primeira, pronto) {
 export function telaAjustes(raiz) {
   const u = S.user, p = prefs();
   const chave = (k, nome, on, dica = '') => `<label class="chave"><span>${nome}${dica ? `<small>${dica}</small>` : ''}</span><input type="checkbox" role="switch" data-k="${k}" ${on ? 'checked' : ''}></label>`;
-  const seg = (k, nome, ops, atual) => `<div class="escolha"><span id="r-${k}">${nome}</span><div class="seg" role="radiogroup" aria-labelledby="r-${k}" data-s="${k}">${ops.map(([v, t]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${v === atual}">${t}</button>`).join('')}</div></div>`;
+  const seg = (k, nome, ops, atual, dica = '') => `<div class="escolha"><span id="r-${k}"${dica ? ' class="com-dica"' : ''}>${nome}${dica ? `<small>${dica}</small>` : ''}</span><div class="seg" role="radiogroup" aria-labelledby="r-${k}" data-s="${k}">${ops.map(([v, t]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${v === atual}">${t}</button>`).join('')}</div></div>`;
   raiz.innerHTML = `<div class="miolo estreito"><header class="cabeca"><h1>Ajustes</h1></header>
-    <h2>Toca-discos</h2><section class="grupo">${seg('visao', 'Visão', [['deitada', '45 graus'], ['topo', 'De cima']], p.visao || 'deitada')}${seg('disco', 'Disco', [['capa', 'Capa inteira'], ['preto', 'Vinil preto']], p.disco || 'capa')}${seg('giro', 'Giro', [['calmo', 'Calmo'], ['real', '33 rpm']], p.giro || 'calmo')}${seg('braco', 'Braço', [['curvo', 'Curvo'], ['reto', 'Reto']], p.braco || 'curvo')}${chave('som_agulha', 'Som da agulha', p.som_agulha !== false)}</section>
+    <h2>Toca-discos</h2><section class="grupo">${seg('visao', 'Visão', [['deitada', '45 graus'], ['topo', 'De cima']], p.visao || 'deitada')}${seg('disco', 'Disco', [['capa', 'Capa inteira'], ['preto', 'Vinil preto']], p.disco || 'capa')}${seg('giro', 'Giro', [['calmo', 'Calmo'], ['real', '33 rpm']], p.giro || 'calmo')}${seg('braco', 'Braço', [['curvo', 'Curvo'], ['reto', 'Reto']], p.braco || 'curvo')}${seg('lados', 'Virar o disco', [['nao', 'Não'], ['sozinho', 'Sozinho'], ['eu', 'Eu viro']], p.lados || 'nao', 'O álbum ganha lado A e lado B. Com "Eu viro", o fim do lado espera você; com o toca-discos fechado, vira sozinho.')}${chave('som_agulha', 'Som da agulha', p.som_agulha !== false)}</section>
     <h2>Aparência</h2><section class="grupo">${seg('tema', 'Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], p.tema || 'auto')}${chave('reduz_movimento', 'Reduzir movimento', p.reduz_movimento, 'O disco aparece no prato, sem a animação')}${chave('reduz_transparencia', 'Reduzir transparência', p.reduz_transparencia)}</section>
+    <h2>Neste aparelho</h2><section class="grupo">${seg('tv', 'Modo TV', [['auto', 'Automático'], ['sim', 'Ligado'], ['nao', 'Desligado']], escolhaTV(), 'Tela cheia e controle remoto. No automático, liga sozinho na TV.')}${window.WaveApp ? `<button type="button" class="linha servidor"><span>Trocar o endereço do servidor<small>${esc(window.WaveApp.endereco())}</small></span>${ic('dir')}</button>` : ''}</section>
     ${u.is_admin ? `<h2>Biblioteca</h2><section class="grupo bib"><p class="dica">Carregando</p></section>` : ''}
     <h2>${esc(u.username)}</h2><section class="grupo">${u.is_admin ? `<a class="linha" href="#/contas"><span>Contas de quem usa</span>${ic('dir')}</a>` : ''}<button type="button" class="linha senha"><span>Trocar minha senha</span>${ic('dir')}</button><button type="button" class="linha perigo sair"><span>Sair</span></button></section></div>`;
-  $$('.seg', raiz).forEach((s) => { s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach((q) => q.setAttribute('aria-checked', q === b)); guardarPrefs({ [s.dataset.s]: b.dataset.v }); dispatchEvent(new Event('wv-prefs-vitrola')); }; });
+  $$('.seg', raiz).forEach((s) => { s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach((q) => q.setAttribute('aria-checked', q === b)); if (s.dataset.s === 'tv') { escolherTV(b.dataset.v); return; } guardarPrefs({ [s.dataset.s]: b.dataset.v }); dispatchEvent(new Event('wv-prefs-vitrola')); }; });
   $$('[data-k]', raiz).forEach((i) => { i.onchange = () => guardarPrefs({ [i.dataset.k]: i.checked }); });
   if (u.is_admin) biblioteca($('.bib', raiz));
+  const sv = $('.servidor', raiz); if (sv) sv.onclick = () => window.WaveApp.trocar();
   $('.senha', raiz).onclick = () => {
     const f = el(`<form class="pilha"><input hidden autocomplete="username" value="${esc(u.username)}">${campo('Senha atual', 'old', 'type="password" autocomplete="current-password"')}${campo('Senha nova', 'new', 'type="password" autocomplete="new-password" minlength="6"')}<p class="erro" role="alert"></p><button class="bt forte">Trocar senha</button></form>`), x = folha({ titulo: 'Trocar minha senha', corpo: f });
     f.onsubmit = (e) => { e.preventDefault(); enviarForm(f, async () => { await api('POST', '/api/me/password', { old: f.old.value, new: f.new.value }); x.fechar(); aviso('Senha trocada. Os outros aparelhos vão pedir a senha nova.'); }); };

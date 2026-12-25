@@ -1,15 +1,26 @@
 /* A tela do toca-discos e a barrinha. Liga o motor de som (som.js) ao desenho (vitrola.js): a musica so entra quando a agulha encosta. */
-import { $, Mola, S, api, aviso, corDaBarra, elastico, el, esc, espera, faltam, folha, guardarPrefs, ic, imgCapa, pinta, plural, prefs, puxar, qualidade, reduz, relogio, srcCapa, tempo } from './nucleo.js';
+import { $, Mola, tituloParte, S, api, aviso, corDaBarra, elastico, el, esc, espera, faltam, folha, guardarPrefs, ic, imgCapa, pinta, plural, prefs, puxar, qualidade, reduz, relogio, srcCapa, tempo } from './nucleo.js';
 import { Vitrola } from './vitrola.js';
 import { agulha, prepararAgulha, som } from './som.js';
 import { porEmPlaylist } from './playlists.js';
+import { discosDe, ladosDe, temLados, titulosDe } from './lados.js';
 import { coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero } from './gosto.js';
 
-let raiz, mini, v, aberto = false, mola, discoDe = null, arrastando = false, fimDe = null;
+let raiz, mini, v, aberto = false, mola, discoDe = null, arrastando = false, fimDe = null, esperaVirar = false;
 const naLista = () => som.modo === 'lista';
 /* onde a agulha fica no disco: no album inteiro ou, nas favoritas, no trecho que a musica ocupa no disco dela */
-const frac = () => { if (!som.total) return 0; const f = som.faixa; return naLista() ? f.de + (f.ate - f.de) * Math.min(1, som.pos / f.duracao) : som.noAlbum / som.total; };
-const marcas = (a) => { if (a.cortes) return a.cortes; let s = 0; const t = a.duracao || 1; return a.lista.slice(0, -1).map((f) => (s += f.duracao) / t); };
+const frac = () => { if (!som.total) return 0; const f = som.faixa, l = lado(); return naLista() ? f.de + (f.ate - f.de) * Math.min(1, som.pos / f.duracao) : l ? Math.min(1, Math.max(0, (som.noAlbum - l.ini) / l.dur)) : som.noAlbum / som.total; };
+/* o caminho de volta: de um ponto do disco para segundos do album */
+const emSegundos = (f) => { const q = som.faixa, l = lado(); return naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : l ? l.ini + Math.min(l.dur - 0.5, f * l.dur) : f * som.total; };
+/* lados (ajuste "Virar o disco"): o lado em que uma faixa esta, ou null quando o disco nao vira */
+const partidos = new WeakMap();
+const lados = (a) => { let l = partidos.get(a.lista); if (!l) partidos.set(a.lista, l = ladosDe(a.lista)); return l; };
+const lado = (i = som.i) => { if (!som.album || naLista() || !temLados(prefs())) return null; const l = lados(som.album); return l.length > 1 ? l.find((x) => i < x.ate) : null; };
+/* o que deveria estar no prato agora: album e lado. discoDe guarda o que esta. */
+const chave = () => { const l = lado(); return som.disco.id + (l ? '/' + l.k : ''); };
+const marcas = (a) => { if (a.cortes) return a.cortes; const l = a === som.disco && lado(), fs = l ? a.lista.slice(l.de, l.ate) : a.lista; let s = 0; const t = l ? l.dur : a.duracao || 1; return fs.slice(0, -1).map((f) => (s += f.duracao) / t); };
+const prato = (a, imagem) => ({ imagem, marcas: marcas(a), f: frac(), lado: lado()?.letra || '' });
+const nomeLado = (l) => (discosDe(som.album.lista).length > 1 ? `Disco ${l.disco}, lado ${l.letra}` : `Lado ${l.letra}`);
 const imagens = new Map();
 function carregaImagem(a) { const u = srcCapa(a, 'g'); if (!imagens.has(u)) { if (imagens.size > 6) imagens.delete(imagens.keys().next().value); imagens.set(u, new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { if (i.dataset.reserva) return r(i); i.dataset.reserva = 1; i.src = srcCapa({ ...a, capa: '' }); }; i.src = u; })); } return imagens.get(u); }
 const mudaTexto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -17,7 +28,7 @@ const mudaTexto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 export function montarTocador(onde, barrinha) {
   raiz = onde; mini = barrinha;
   raiz.innerHTML = `<header class="toc-topo"><button type="button" class="redondo leve fechar" aria-label="Fechar o toca-discos">${ic('baixo')}</button><p class="toc-modo"></p><button type="button" class="redondo leve visao"></button></header>
-    <div class="toc-palco"><div class="vit"></div></div>
+    <div class="toc-palco"><div class="vit"></div><button type="button" class="bt forte virar" hidden></button></div>
     <div class="toc-info"><div class="toc-cima"><div class="toc-nome"><h2></h2><p><a class="toc-artista"></a></p></div><span class="toc-gosto"></span></div><p class="toc-qual"></p>
       <div class="fio" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0"><i class="fio-pode"></i><i class="fio-foi"></i><b></b></div><div class="toc-tempos"><span></span><span></span></div>
       <div class="toc-botoes"><button type="button" class="redondo medio anterior" aria-label="Voltar">${ic('anterior')}</button><button type="button" class="redondo grande play"></button><button type="button" class="redondo medio proxima" aria-label="Próxima música">${ic('proxima')}</button></div>
@@ -28,13 +39,13 @@ export function montarTocador(onde, barrinha) {
     aoTocar: () => { if (prefs().som_agulha !== false) agulha(); if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(8); som.tocar(); },
     aoPegar: () => { som.suspender(); },
     aoArrastar: (f) => { arrastando = true; mostraArrasto(f); },
-    aoSoltar: (f, soToque) => { arrastando = false; if (f === null) { som.pausar(); atualiza(); return; } if (!soToque) { const q = som.faixa; som.irPara(naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : f * som.total); } if (v.queria || !soToque) { som.liberar(); prepararAgulha(); v.agulha(frac()); }      // por a agulha no disco com a mao toca, mesmo que estivesse parado
+    aoSoltar: (f, soToque) => { arrastando = false; if (f === null) { som.pausar(); atualiza(); return; } if (!soToque) som.irPara(emSegundos(f)); if (v.queria || !soToque) { som.liberar(); prepararAgulha(); encostar(); }      // por a agulha no disco com a mao toca, mesmo que estivesse parado
       else v.agulhaNoAr(frac()); atualiza(); } });
-  v.dormir(true);
+  v.dormir(true); som.cruza = (a, b) => { const x = lado(a); return !!x && x !== lado(b); };
   mola = new Mola(1, (y) => { raiz.style.transform = y ? `translateY(${y * 100}%)` : ''; });
   $('.fechar', raiz).onclick = () => voltar(); $('.play', raiz).onclick = () => alternar(); $('.anterior', raiz).onclick = () => { som.anterior(); segueAgulha(); }; $('.proxima', raiz).onclick = () => { som.proxima(); segueAgulha(); };
-  $('.visao', raiz).onclick = () => { const n = v.visao === 'topo' ? 'deitada' : 'topo'; v.verDe(n); guardarPrefs({ visao: n }); botaoVisao(); };
-  $('.toc-palco', raiz).addEventListener('click', (e) => { if (!e.target.closest('.v-pega')) v.apressar(); });
+  $('.virar', raiz).onclick = (e) => { e.stopPropagation(); alternar(true); }; $('.visao', raiz).onclick = () => { const n = v.visao === 'topo' ? 'deitada' : 'topo'; v.verDe(n); guardarPrefs({ visao: n }); botaoVisao(); };
+  $('.toc-palco', raiz).addEventListener('click', (e) => { if (e.target.closest('.v-pega')) return; if (esperaVirar) alternar(true); else v.apressar(); });
   $('.faixas', raiz).onclick = () => folhaFaixas(); $('.avaliar', raiz).onclick = () => { const f = som.faixa; folhaMusica(f, som.disco, [['Pôr em uma playlist', () => porEmPlaylist({ faixas: [f.id] }, f.nome)]]); }; $('.vol input', raiz).oninput = (e) => som.volume(+e.target.value);
   for (const a of [$('.toc-topo', raiz), $('.toc-nome', raiz)]) puxar(a, { podeComecar: (e) => !e.target.closest('button,a'), tamanho: () => raiz.offsetHeight, mola, folga: 8, ao: (fechou, vel) => { if (fechou) voltar(vel); else mola.ir(0, { v: vel, resposta: 0.35, amort: 0.9 }); } });
   fio(); botaoVisao();
@@ -45,8 +56,8 @@ export function montarTocador(onde, barrinha) {
   mini.innerHTML = `<button type="button" class="mini-abre" aria-label="Abrir o toca-discos"><i class="mini-disco"></i><span><b></b><small></small></span></button><button type="button" class="redondo mini-play"></button><i class="mini-fio"></i>`;
   $('.mini-abre', mini).onclick = () => { location.hash = '#/tocando'; }; $('.mini-play', mini).onclick = () => alternar();
   document.addEventListener('visibilitychange', async () => {      // a lista andou com a tela apagada: mostra o disco certo ao acender
-    if (document.hidden || !aberto || !som.album || v.chegando || discoDe === som.disco.id || !v.temDisco) return; const d = som.disco, i = await carregaImagem(d);
-    if (aberto && som.disco === d && !v.chegando) { discoDe = d.id; v.direto({ imagem: i, marcas: marcas(d), f: frac(), tocando: som.querTocar }); limites(); atualiza(); }
+    if (document.hidden || !aberto || !som.album || v.chegando || discoDe === chave() || !v.temDisco) return; const d = som.disco, i = await carregaImagem(d);
+    if (aberto && som.disco === d && !v.chegando) { discoDe = chave(); v.direto({ ...prato(d, i), tocando: som.querTocar }); limites(); atualiza(); }
   });
   window.wv = { som, v };
 }
@@ -75,38 +86,43 @@ export function tocarLista(faixas, { i = 0, pos = 0, de, nome = 'Favoritos', lug
   if (guardou) aviso(`"${guardou.nome}" ficou guardado em Ouvindo.`);
 }
 async function comecar(album, de) {
-  const passe = (comecar.n = (comecar.n || 0) + 1), mesmo = discoDe === album.id && v.temDisco, jaAberto = aberto; cancelaFim();
+  const passe = (comecar.n = (comecar.n || 0) + 1), mesmo = discoDe === chave() && v.temDisco, jaAberto = aberto; cancelaFim(); esperaVirar = false;
   if (!mesmo && !jaAberto) v.esvaziar();
   limites(); atualiza();
   const imagem = await carregaImagem(album); if (passe !== comecar.n) return;
   const voa = de && !mesmo && !jaAberto && !reduz(); if (!jaAberto) { abre.voando = voa ? { album, de, passe } : null; abre.comecando = true; location.hash = '#/tocando'; }
   if (mesmo) { v.dormir(false); v.agulha(frac()); atualiza(); return; }
-  discoDe = album.id; if (!voa) { if (!jaAberto) await espera(reduz() ? 0 : 160); if (passe === comecar.n) { v.por({ imagem, marcas: marcas(album), f: frac() }); atualiza(); } }
+  discoDe = chave(); if (!voa) { if (!jaAberto) await espera(reduz() ? 0 : 160); if (passe === comecar.n) { v.por(prato(album, imagem)); atualiza(); } }
 }
-/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Sem ninguem olhando, a musica entra na hora. */
-async function trocar({ dir, toca }) {
+/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Mudou de lado no album: vira o disco, ou troca pelo disco 2.
+   Sem ninguem olhando, a musica entra na hora. Com "Eu viro", o fim do lado espera a pessoa. */
+async function trocar({ dir, toca, fim }) {
+  esperaVirar = !!(fim && aberto && !document.hidden && som.modo === 'album' && lado() && prefs().lados === 'eu'); if (esperaVirar) { som.pausar(); v.descansar(); atualiza(); return; }
   const passe = (comecar.n = (comecar.n || 0) + 1), d = som.disco; limites(); atualiza(); if (!aberto || document.hidden) { if (toca) som.tocar(); return; }
-  if (discoDe === d.id && v.temDisco) { if (toca) v.agulha(frac()); else v.agulhaNoAr(frac()); atualiza(); return; }
+  if (discoDe === chave() && v.temDisco) { if (toca) v.agulha(frac()); else v.agulhaNoAr(frac()); atualiza(); return; }
   v.chegando = toca; const imagem = await carregaImagem(d); if (passe !== comecar.n) return; if (!aberto || document.hidden) { v.chegando = false; if (toca) som.tocar(); return; }
-  const encosta = som.querTocar; discoDe = d.id; v.trocaRapida({ imagem, marcas: marcas(d), f: frac(), dir, encosta }); atualiza();
+  const encosta = v.chegando, [de, k] = String(discoDe).split('/'), l = lado(), vira = l && k && de === String(d.id) && lados(d)[k].disco === l.disco; discoDe = chave();      // mesmo disco: vira. Outro disco: troca
+  if (vira) v.virar({ ...prato(d, imagem), dir, encosta }); else v.trocaRapida({ ...prato(d, imagem), dir, encosta }); atualiza();
 }
-const limites = () => { const f = som.faixa; if (som.modo === 'album') v.limite(som.longe / som.total); else if (naLista()) v.limite(f.ate, f.de); else v.limite(1); };
+/* agulha no ponto certo, virando ou trocando o disco antes, se for preciso */
+const encostar = () => { if (v.temDisco && discoDe !== chave()) trocar({ dir: 1, toca: true }); else v.agulha(frac()); };
+const limites = () => { const f = som.faixa; if (som.modo === 'album') { const l = lado(); v.limite(l ? Math.min(1, Math.max(0, (som.longe - l.ini) / l.dur)) : som.longe / som.total); } else if (naLista()) v.limite(f.ate, f.de); else v.limite(1); };
 /* a capa sai do lugar onde foi tocada e voa ate a frente do toca-discos */
 async function voar({ album, de, passe }) {
   const ate = v.lugarDaCapa(), imagem = await carregaImagem(album), c = el(`<img class="voa" alt="" src="${srcCapa(album, 'g')}">`);
   Object.assign(c.style, { width: ate.width + 'px', height: ate.height + 'px' }); document.body.append(c);
   const m = new Mola(0, (k) => { const s = (de.width + (ate.width - de.width) * k) / ate.width; c.style.transform = `translate(${de.left + (ate.left - de.left) * k}px,${de.top + (ate.top - de.top) * k}px) scale(${s})`; }); m.fn(0);
   raiz.style.opacity = 0; const o = new Mola(0, (k) => { raiz.style.opacity = k; }); o.ir(1, { resposta: 0.35 }).then(() => { raiz.style.opacity = ''; });
-  await m.ir(1, { resposta: 0.5 }); if (passe === comecar.n && aberto) { v.por({ imagem, marcas: marcas(album), f: frac(), desde: 0.45 }); atualiza(); requestAnimationFrame(() => requestAnimationFrame(() => c.remove())); } else c.remove();
+  await m.ir(1, { resposta: 0.5 }); if (passe === comecar.n && aberto) { v.por({ ...prato(album, imagem), desde: 0.45 }); atualiza(); requestAnimationFrame(() => requestAnimationFrame(() => c.remove())); } else c.remove();
 }
 export function alternar(quer) {
   if (!som.album) return; som.liberar(); prepararAgulha(); const vaiTocar = quer ?? !(som.querTocar || v.chegando);
   if (!vaiTocar) { v.chegando = false; som.pausar(); v.pausar(); atualiza(); return; }
   if (fimDe) { const { album, modo } = fimDe; if (modo === 'album') tocarAlbum({ ...album, escuta: null }, { recomecar: true }); else if (modo === 'lista') tocarLista(album.lista, { nome: album.nome, lugar: album.lugar }); else tocarSolta(album, 0); return; }
   if (!aberto || document.hidden) { som.tocar(); return; }            // sem ninguem olhando o toca-discos, a musica entra na hora
-  if (v.trocando) v.apressar(); if (!v.chegando) v.agulha(frac()); atualiza();
+  if (v.trocando) v.apressar(); if (!v.chegando) encostar(); atualiza();
 }
-const segueAgulha = () => { if (naLista() && (v.chegando || discoDe !== som.disco.id)) return; if (v.temDisco && som.querTocar) v.seguir(frac()); else if (v.temDisco) v.agulhaNoAr(frac()); };
+const segueAgulha = () => { if (discoDe !== chave() || naLista() && v.chegando) return; if (v.temDisco && som.querTocar) v.seguir(frac()); else if (v.temDisco) v.agulhaNoAr(frac()); };
 
 /* ---------------- abrir e fechar (a rota #/tocando manda) */
 export async function abre() {
@@ -114,7 +130,7 @@ export async function abre() {
   aberto = true; raiz.hidden = false; raiz.inert = false; document.body.classList.add('com-tocador'); v.dormir(false); v.medir(); atualiza(); corDaBarra(som.disco.cores.fundo);
   const voo = abre.voando, vai = abre.comecando; abre.voando = null; abre.comecando = false;
   if (voo) { mola.pular(0); await voar(voo); return; }
-  if (!vai && !fimDe) { const a = som.disco; if (discoDe !== a.id || !v.temDisco || som.querTocar !== !!v.tocando) { const i = await carregaImagem(a); if (aberto && som.disco === a) { discoDe = a.id; v.direto({ imagem: i, marcas: marcas(a), f: frac(), tocando: som.querTocar }); atualiza(); } } }
+  if (!vai && !fimDe) { const a = som.disco; if (discoDe !== chave() || !v.temDisco || som.querTocar !== !!v.tocando) { const i = await carregaImagem(a); if (aberto && som.disco === a) { esperaVirar = false; discoDe = chave(); v.direto({ ...prato(a, i), tocando: som.querTocar }); atualiza(); } } }
   mola.fn(mola.x = 1); raiz.focus({ preventScroll: true }); await mola.ir(0, { resposta: 0.42 });
 }
 export async function fecha() {
@@ -128,8 +144,8 @@ function voltar(vel) { voltar.v = vel || 0; if (S.passos > 0) history.back(); el
 function botaoVisao() { const b = $('.visao', raiz), topo = v.visao === 'topo'; b.innerHTML = ic(topo ? 'deitada' : 'topo'); b.setAttribute('aria-label', topo ? 'Ver a 45 graus' : 'Ver de cima'); }
 function mostraArrasto(f) {
   const e = $('.toc-modo', raiz); if (f === null) { mudaTexto(e, 'Solte para tirar a agulha'); return; }
-  if (naLista()) { const q = som.faixa; mudaTexto(e, relogio(((f - q.de) / (q.ate - q.de)) * q.duracao)); return; }
-  let s = f * som.total, i = som.album.lista.length - 1; while (i > 0 && som.antes[i] > s) i--; s -= som.antes[i];
+  if (naLista()) { mudaTexto(e, relogio(emSegundos(f) - som.antes[som.i])); return; }
+  let s = emSegundos(f), i = som.album.lista.length - 1; while (i > 0 && som.antes[i] > s) i--; s -= som.antes[i];
   mudaTexto(e, `${i + 1}. ${som.album.lista[i].nome}, ${relogio(s)}`);
 }
 function atualiza() {
@@ -137,7 +153,9 @@ function atualiza() {
   if (raiz.dataset.album !== String(d.id)) { raiz.dataset.album = d.id; pinta(raiz, d.cores); pinta(mini, d.cores); v.recolorir(); $('.mini-disco', mini).style.backgroundImage = `url("${srcCapa(d)}")`; if (aberto) corDaBarra(d.cores.fundo); }
   const f = som.faixa, album = som.modo === 'album', toca = som.querTocar || !!v.chegando;
   raiz.classList.toggle('modo-album', album); raiz.classList.toggle('esperando', !!som.esperando);
-  if (!arrastando) mudaTexto($('.toc-modo', raiz), album ? 'Ouvindo o álbum' : naLista() ? a.nome : 'Música solta');
+  const l = lado(), espera = esperaVirar && discoDe !== chave() && !v.chegando, ant = espera && lados(a)[l.k - 1], b2 = $('.virar', raiz); if (!espera) esperaVirar = false;
+  if (!arrastando) mudaTexto($('.toc-modo', raiz), ant ? `Fim do lado ${ant.letra}` : album ? (l ? nomeLado(l) : discosDe(a.lista).length > 1 ? `Ouvindo o disco ${f.disco}` : 'Ouvindo o álbum') : naLista() ? a.nome : 'Música solta');
+  b2.hidden = !ant; if (ant) mudaTexto(b2, ant.disco === l.disco ? `Virar para o lado ${l.letra}` : `Pôr o disco ${l.disco}`);
   mudaTexto($('.toc-nome h2', raiz), f.nome); const ar = $('.toc-artista', raiz); mudaTexto(ar, `${f.artista || d.artista}, ${d.nome}`); ar.href = '#/album/' + d.id;
   const g = $('.toc-gosto', raiz); if (g.dataset.f !== String(f.id)) { g.dataset.f = f.id; g.replaceChildren(coracao('faixa', f.id, f.nome, 'limpo')); }
   const n = notaDe('faixa', f.id); mudaTexto($('.avaliar span', raiz), n ? numero(n) : 'Nota'); $('.avaliar', raiz).setAttribute('aria-label', n ? `Nota desta música: ${numero(n)}. Mudar` : 'Dar nota a esta música'); $('.avaliar', raiz).classList.toggle('sem', !n);
@@ -156,7 +174,7 @@ function anda() {
     const e = $('.fio', raiz); e.style.setProperty('--p', p / d); e.style.setProperty('--l', pode / d); e.setAttribute('aria-valuemax', Math.round(d)); e.setAttribute('aria-valuenow', Math.round(p)); e.setAttribute('aria-valuetext', `${relogio(p)} de ${relogio(d)}`);
     const [x, y] = raiz.querySelectorAll('.toc-tempos span'); mudaTexto(x, relogio(p)); mudaTexto(y, som.modo === 'album' ? `${faltam(som.total - som.noAlbum)} do álbum` : relogio(d)); if (som.modo === 'album') limites(); if (!arrastando) v.seguir(frac());
   }
-  mini.style.setProperty('--p', som.modo === 'album' ? frac() : p / d);
+  mini.style.setProperty('--p', som.modo === 'album' ? som.noAlbum / som.total : p / d);
 }
 function fio() {
   const e = $('.fio', raiz);
@@ -171,7 +189,8 @@ function fio() {
 }
 function folhaFaixas() {
   const a = som.album, album = som.modo === 'album';
-  const c = el(`<ol class="lista-faixas">${a.lista.map((f, i) => `<li><button type="button" data-i="${i}" ${som.podeFaixa(i) ? '' : 'disabled'} ${i === som.i ? 'aria-current="true"' : ''}><i>${i === som.i ? ic('ouvindo') : i + 1}</i><span><b>${esc(f.nome)}</b>${f.alb ? `<small>${esc(f.artista || f.alb.artista)}</small>` : ''}</span>${ehFavorito('faixa', f.id) && !f.alb ? `<em class="amada" aria-label="Favorita">${ic('coracao')}</em>` : ''}${notinha(notaDe('faixa', f.id))}<small>${relogio(f.duracao)}</small></button></li>`).join('')}</ol>`);
+  const tits = naLista() ? {} : titulosDe(a.lista, temLados(prefs())), umSo = naLista() || discosDe(a.lista).length < 2;
+  const c = el(`<ol class="lista-faixas">${a.lista.map((f, i) => `${tituloParte(tits[i])}<li><button type="button" data-i="${i}" ${som.podeFaixa(i) ? '' : 'disabled'} ${i === som.i ? 'aria-current="true"' : ''}><i>${i === som.i ? ic('ouvindo') : umSo ? i + 1 : f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${f.alb ? `<small>${esc(f.artista || f.alb.artista)}</small>` : ''}</span>${ehFavorito('faixa', f.id) && !f.alb ? `<em class="amada" aria-label="Favorita">${ic('coracao')}</em>` : ''}${notinha(notaDe('faixa', f.id))}<small>${relogio(f.duracao)}</small></button></li>`).join('')}</ol>`);
   const x = folha({ titulo: naLista() ? a.nome : 'Faixas', corpo: album ? [el('<p class="dica">Ouvindo o álbum, a ordem é a do disco: dá para voltar, mas não para pular. As que ainda não tocaram ficam apagadas.</p>'), c]   : c, cores: som.disco.cores });
   requestAnimationFrame(() => $('[aria-current]', c)?.scrollIntoView({ block: 'center' }));
   c.onclick = (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; x.fechar(); som.irFaixa(+b.dataset.i); segueAgulha(); };

@@ -1,10 +1,12 @@
 /* Liga as telas (rotas) e desenha o lobby, a biblioteca e a pagina do album. */
-import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, ic, imgCapa, khz, pinta, plural, relogio, srcCapa, tempo } from './nucleo.js';
+import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
 import { abre, escutaViva, fecha, montarTocador, reiniciarTocador, tocarAlbum, tocarSolta, voltarAoDisco } from './tocador.js';
 import { som } from './som.js';
+import { temLados, titulosDe } from './lados.js';
 import { porEmPlaylist, telaPlaylist, telaPlaylists } from './playlists.js';
 import { aprenderAlbum, aprenderBiblioteca, coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
 import { telaAjustes, telaContas, telaEntrar } from './ajustes.js';
+import { montarTV } from './tv.js';
 
 S.passos = 0;
 const telas = ['entrar', 'lobby', 'albuns', 'album', 'playlists', 'playlist', 'ajustes', 'contas'], onde = {}, rolou = {};
@@ -104,16 +106,16 @@ function mediaDe(a) { const n = a.lista.map((f) => notaDe('faixa', f.id)).filter
 async function telaAlbum(raiz) {
   const id = +S.arg; if (raiz.dataset.id !== String(id)) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; raiz.classList.remove('pintado'); }
   let a; try { a = await abrirAlbum(id); } catch (e) { erroNaTela(raiz, e, () => telaAlbum(raiz)); return; } if (S.rota !== 'album' || +S.arg !== id) return;
-  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaBarra(a.cores.fundo); let disco = 0;
+  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaBarra(a.cores.fundo); const tits = titulosDe(a.lista, temLados(prefs()));
   const y = raiz.scrollTop;
   raiz.innerHTML = `<div class="pag-album"><div class="lado"><div class="capa grande">${imgCapa(a, 'g')}</div></div><div class="conteudo">
-    <header><h1>${esc(a.nome)}</h1><p class="de"><a href="#/artista/${encodeURIComponent(a.artista)}">${esc(a.artista)}</a></p><p class="meta">${[a.ano || '', plural(a.faixas, 'faixa', 'faixas'), tempo(a.duracao), e && e.vezes ? `ouvido inteiro ${plural(e.vezes, 'vez', 'vezes')}` : ''].filter(Boolean).join(' · ')}</p></header>
+    <header><h1>${esc(a.nome)}</h1><p class="de"><a href="#/artista/${encodeURIComponent(a.artista)}">${esc(a.artista)}</a></p><p class="meta">${[a.ano || '', a.discos > 1 ? plural(a.discos, 'disco', 'discos') : '', plural(a.faixas, 'faixa', 'faixas'), tempo(a.duracao), e && e.vezes ? `ouvido inteiro ${plural(e.vezes, 'vez', 'vezes')}` : ''].filter(Boolean).join(' · ')}</p></header>
     ${segue ? `<div class="barra-album" role="img" aria-label="${Math.round((e.ouvido / e.total) * 100)}% ouvido"><i style="width:${(e.ouvido / e.total) * 100}%"></i></div><p class="onde">Faixa ${e.indice + 1} de ${a.faixas}, ${esc(e.faixa_nome)}<br>${faltam(e.total - e.ouvido)}</p>` : ''}
     <div class="acoes"><button type="button" class="bt forte toca">${ic('play')}<span>${viva ? 'Ver o disco' : segue ? 'Continuar' : 'Ouvir álbum'}</span></button><button type="button" class="redondo leve mais" aria-label="Mais opções">${ic('pontos')}</button></div>
     ${segue ? '' : '<p class="dica">Do começo ao fim, sem pular. Se parar, fica guardado em Ouvindo.</p>'}
     <section class="nota-album" aria-label="Sua nota"><h2>Sua nota</h2><div class="aqui"></div><p class="dica media"></p></section>
     ${blocoQualidade(a)}
-    <h2>Faixas</h2><ol class="lista-faixas">${a.lista.map((f, i) => { const novo = a.discos > 1 && f.disco !== disco; disco = f.disco; return `${novo ? `<li class="qual-disco">Disco ${f.disco}</li>` : ''}<li class="com-mais"><button type="button" data-i="${i}" data-f="${f.id}"><i>${f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${(f.artista && f.artista !== a.artista) || misto ? `<small>${[f.artista !== a.artista ? esc(f.artista) : '', misto ? (f.bits ? `${formato(f)} ${f.bits}/${khz(f.hz)}` : `${formato(f)} ${f.kbps}`) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="marcas" data-m="${i}">${marcasDe(f)}</span><small>${relogio(f.duracao)}</small></button><button type="button" class="redondo mais-faixa" data-mais="${i}" aria-label="Nota e favorito de ${esc(f.nome)}">${ic('pontos')}</button></li>`; }).join('')}</ol></div></div>`;
+    <h2>Faixas</h2><ol class="lista-faixas">${a.lista.map((f, i) => `${tituloParte(tits[i])}<li class="com-mais"><button type="button" data-i="${i}" data-f="${f.id}"><i>${f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${(f.artista && f.artista !== a.artista) || misto ? `<small>${[f.artista !== a.artista ? esc(f.artista) : '', misto ? (f.bits ? `${formato(f)} ${f.bits}/${khz(f.hz)}` : `${formato(f)} ${f.kbps}`) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="marcas" data-m="${i}">${marcasDe(f)}</span><small>${relogio(f.duracao)}</small></button><button type="button" class="redondo mais-faixa" data-mais="${i}" aria-label="Nota e favorito de ${esc(f.nome)}">${ic('pontos')}</button></li>`).join('')}</ol></div></div>`;
   $('.acoes .toca', raiz).after(coracao('album', a.id, a.nome)); $('.nota-album .aqui', raiz).append(estrelas('album', a.id, `Nota de ${a.nome}`)); $('.media', raiz).innerHTML = mediaDe(a);
   ouvirGosto($('.pag-album', raiz), (d) => { if (d.tipo !== 'faixa') return; const i = a.lista.findIndex((f) => f.id === d.id); if (i < 0) return; $(`[data-m="${i}"]`, raiz).innerHTML = marcasDe(a.lista[i]); $('.media', raiz).innerHTML = mediaDe(a); });
   raiz.scrollTop = y; marcar(raiz);
@@ -142,7 +144,7 @@ function entrou() { $('#barra').hidden = false; aplicarPrefs(); ir(); }
 async function comecar() {
   for (const t of telas) onde[t] = $('#' + t); aplicarPrefs();
   let s; try { s = await api('GET', '/api/state'); } catch (e) { onde.lobby.hidden = false; erroNaTela(onde.lobby, e, () => location.reload()); return; } finally { $('#carregando').remove(); }
-  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini'));
+  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini')); montarTV();
   addEventListener('hashchange', () => { S.passos++; ir(); }); addEventListener('wv-tema', () => corDaBarra(S.rota === 'lobby' ? S.corLobby : ''));
   addEventListener('wv-saiu', () => { som.parar(); location.reload(); });
   let t = 0; som.addEventListener('salvou', () => { clearTimeout(t); t = setTimeout(() => { if (S.rota === 'lobby') telaLobby(onde.lobby); else if (S.rota === 'album' && som.modo === 'album' && !numerosAlbum(onde.album)) telaAlbum(onde.album); }, 400); });

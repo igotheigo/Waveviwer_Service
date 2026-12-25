@@ -26,7 +26,7 @@ from biblioteca import MIME, NATIVO, sem_acento
 
 HERE = Path(__file__).resolve().parent
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
-OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real"), "braco": ("curvo", "reto")}
+OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real"), "braco": ("curvo", "reto"), "lados": ("nao", "sozinho", "eu")}
 FIXAS = {"favoritos": "Favoritos", "avaliadas": "Avaliadas", "mais-ouvidas": "Mais ouvidas"}      # sempre existem e nao se apagam
 MAX_FOTO = 12 * 1024 * 1024
 CHAVES = ("reduz_movimento", "reduz_transparencia", "som_agulha")
@@ -118,6 +118,8 @@ def create_app(config=None):
 
     c0 = abrir()
     c0.executescript(SCHEMA)
+    if "disco_certo" not in {r["name"] for r in c0.execute("PRAGMA table_info(faixas)")}:      # versao 4: "disco" e o que a etiqueta diz; este e o que vale
+        c0.execute("ALTER TABLE faixas ADD COLUMN disco_certo INTEGER NOT NULL DEFAULT 0")
     c0.execute("PRAGMA journal_mode=WAL")
     c0.commit()
     c0.close()
@@ -417,7 +419,7 @@ def create_app(config=None):
                         "artistas": sorted(gosto(u["id"], "artista")[0])})
 
     def faixa_json(f):
-        return {"id": f["id"], "nome": f["nome"], "artista": f["artista"], "disco": f["disco"], "n": f["n"], "duracao": f["duracao"], "codec": f["codec"], "bits": f["bits"], "hz": f["hz"], "kbps": f["kbps"], "vbr": bool(f["vbr"]), "nivel": f["nivel"]}
+        return {"id": f["id"], "nome": f["nome"], "artista": f["artista"], "disco": f["disco_certo"] or f["disco"], "n": f["n"], "duracao": f["duracao"], "codec": f["codec"], "bits": f["bits"], "hz": f["hz"], "kbps": f["kbps"], "vbr": bool(f["vbr"]), "nivel": f["nivel"]}
 
     @app.get("/api/albuns/<int:aid>")
     def album(aid):
@@ -818,6 +820,11 @@ def create_app(config=None):
         r = send_from_directory(HERE / "static", "index.html", max_age=0)
         r.headers["Cache-Control"] = "no-cache"
         return r
+
+    @app.get("/app.apk")
+    def apk():
+        """Endereco curto para baixar o app na TV (pelo Downloader). Sem entrar: e so a casca, e o servidor ja e so do Tailscale."""
+        return send_from_directory(HERE / "static", "Waveviwer.apk", max_age=0, mimetype="application/vnd.android.package-archive", as_attachment=True)
 
     @app.get("/<path:p>")
     def arquivo(p):

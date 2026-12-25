@@ -4,7 +4,7 @@
 2. **O foco é o álbum inteiro.** No modo Ouvir álbum não existe avançar: nem botão, nem linha do tempo, nem braço, nem tela de bloqueio. Voltar pode, até onde já ouviu. Recurso novo não pode abrir uma brecha nisso.
 3. **A pasta de músicas nunca é alterada.** Entra em `/musica` como só leitura. Etiqueta, capa e nome de arquivo ficam como estão.
 4. **Onde a pessoa parou não se perde:** o id do álbum e da faixa sobrevive a etiqueta nova, pasta renomeada e disco desligado (testes cobrem isso).
-5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa, assim como os dois braços (curvo e reto). Mudança no toca-discos vale para todas as combinações.
+5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa, assim como os dois braços (curvo e reto) e virar o disco (não, sozinho, eu viro). Mudança no toca-discos vale para todas as combinações. Com o tocador fechado ou a tela apagada, o disco nunca fica esperando alguém virar.
 6. **A música entra quando a agulha encosta**, no mesmo quadro. Sem ninguém olhando (tela apagada, tocador fechado), entra na hora.
 7. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria.
 8. **Hi-Res tem dois níveis** (ver README). Não usar o logotipo oficial, que é marca registrada.
@@ -15,3 +15,5 @@
 13. As playlists fixas (Favoritos, Avaliadas, Mais ouvidas) não podem ser apagadas nem renomeadas.
 14. Tela aberta não se redesenha inteira a cada gravação do lugar: mudar só os números (senão o disco dá um tranco).
 15. Arquivo novo em `static/`: incluir na lista `ARQ` do `sw.js`.
+16. Tela nova ou botão novo tem de funcionar no modo TV (setas, OK, Voltar): `tv.js`.
+17. A chave que assina o APK nunca vai para o repositório. Atualização do app precisa da mesma chave (cópia no Projeto: `waveviwer/apk-chave-assinatura.txt`).

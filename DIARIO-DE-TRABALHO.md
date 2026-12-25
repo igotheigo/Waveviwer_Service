@@ -15,8 +15,9 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### Secundários
 - [x] Favoritos e notas (versão 2)
 - [x] Playlists (versão 3)
+- [x] Disco 1 e 2, lado A e B, modo TV (versão 4)
 - [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
-- [ ] Letra das músicas
+- [ ] Letra das músicas (25/12: o Igor não está pensando nisso por enquanto)
 
 ### Decisões dele
 1. Ouvir álbum: voltar pode, avançar não.
@@ -33,8 +34,13 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 11. A aba Favoritos virou Playlists. Fixas que não se apagam: Favoritos (com as três partes de antes), Avaliadas (músicas e álbuns, da maior nota para a menor) e Mais ouvidas.
 12. Playlist é privada, com opção de compartilhar: os outros só ouvem. Capa em mosaico, com opção de foto. Lembra onde parou, com botão Continuar nela; a tela Ouvindo segue só para álbuns.
 13. Braço curvo e braço reto, à escolha nos Ajustes.
+14. Virar o disco no meio (lado A e B) é opcional. Álbum de 2 discos mostra o que é do disco 1 e do disco 2.
+15. Modo TV para a Mi Box, com o controle remoto.
 
 ## Escolhas do Claude (fáceis de mudar)
+- Virar o disco começa desligado. "Eu viro" só espera com o toca-discos na tela; fechado ou com a tela apagada, vira sozinho. Vale para Ouvir álbum; música solta vira sem esperar; playlist não vira.
+- Entre o disco 1 e o 2 o disco é trocado, não virado. Letras seguem o vinil: disco 2 tem lados C e D.
+- Na TV, sair do app pausa a música, e a tela só fica acesa enquanto toca.
 - Uma música entra uma vez só em cada playlist.
 - Embaralhar não guarda onde parou.
 - "Mais ouvidas" conta quando metade da música (ou 4 minutos) tocou de verdade; mostra as 100 primeiras.
@@ -80,3 +86,11 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 
 ### 25/12/2026 - versão 3.3: pôr o braço no disco toca
 - O Igor notou que tirar o braço pausava, mas pôr de volta não tocava. Agora soltar a agulha em cima do disco sempre toca, mesmo se estava em pausa. Só encostar no braço, sem arrastar, não muda nada.
+
+### 25/12/2026 - versão 4: discos, lados e modo TV
+- O Igor confirmou: Demon Days virou um álbum só; o braço novo funciona normal no celular. Mi Box ainda não testada.
+- Ele disse que não via separação entre disco 1 e disco 2. O título já existia, mas só aparecia quando a etiqueta trazia o disco. Agora também vale a pasta, o nome do arquivo e o nome do álbum ("(Disc 1)" e "(Disc 2)" viram um álbum só). Se nada disso existir (faixas de 1 a 24 seguidas, sem etiqueta), não há como saber.
+- Virar: `ladosDe` corta cada disco entre duas faixas, perto do meio. O braço atravessa o disco inteiro em cada lado.
+- TV: app Android novo (pasta `android/`, feito a partir do PicoCluster), chave de assinatura própria. Foco por zonas, como no PicoCluster.
+- NÃO verificado em aparelho real: o APK nunca rodou (aqui não há emulador), nem a fluidez e o som na Mi Box.
+- PRÓXIMO: teste do Igor na Mi Box.

@@ -3,6 +3,7 @@
    - 'solta': musica avulsa. Segue o resto do album, da para pular, e nada disso vai para o lobby.
    - 'lista': as favoritas. Cada musica traz o seu album em faixa.alb; quando muda de musica, sai o aviso 'disco' e quem cuida da tela
      troca o disco e manda tocar (com a tela apagada, na hora).
+   O mesmo aviso sai quando o album vira de lado ou passa para o disco 2 (cruza()).
    Dois <audio>: enquanto um toca, o outro ja carrega a proxima faixa, para a troca ser quase sem silencio. */
 import { api, aviso, espera, srcCapa } from './nucleo.js';
 
@@ -70,10 +71,11 @@ class Som extends EventTarget {
   irPara(s) {
     s = Math.min(Math.max(0, s), Math.max(0, this.teto - (this.modo === 'album' ? 0 : 0.5))); let i = this.album.lista.length - 1; while (i > 0 && this.antes[i] > s) i--;
     const pos = Math.min(s - this.antes[i], Math.max(0, this.album.lista[i].duracao - 0.4)), tocava = this.querTocar, era = this.i;
-    if (i !== this.i) { const velho = this.a; this.i = i; this.carregar(pos); if (velho !== this.a) velho.pause(); if (this.modo === 'lista') this.trocarDisco(i > era ? 1 : -1, tocava); else if (tocava && !this.suspenso) this.tocar(); } else if (this.a.readyState >= 1) { this.pendente = null; this.a.currentTime = pos; } else this.pendente = pos;
+    if (i !== this.i) { const velho = this.a; this.i = i; this.carregar(pos); if (velho !== this.a) velho.pause(); if (this.modo === 'lista' || this.cruza(era, i)) this.trocarDisco(i > era ? 1 : -1, tocava); else if (tocava && !this.suspenso) this.tocar(); } else if (this.a.readyState >= 1) { this.pendente = null; this.a.currentTime = pos; } else this.pendente = pos;
     this.muda(); this.salvar(); return this.antes[i] + pos;
   }
-  trocarDisco(dir, toca) { if (toca) { this.suspenso = true; this.a.pause(); } this.dispatchEvent(new CustomEvent('disco', { detail: { dir, toca } })); }
+  cruza() { return false; }                                  // a tela diz se entre duas faixas o disco vira (lado A, lado B) ou troca (disco 2)
+  trocarDisco(dir, toca, fim = false) { if (toca) { this.suspenso = true; this.a.pause(); } this.dispatchEvent(new CustomEvent('disco', { detail: { dir, toca, fim } })); }      // fim: acabou sozinho, ninguem pediu
   irFaixa(i) { return this.irPara(this.antes[i] + 0.001); }
   podeFaixa(i) { return this.modo !== 'album' || this.antes[i] <= this.longe + 0.01; }
   anterior() { if (this.pos > 4 || this.i === 0) this.irFaixa(this.i); else this.irFaixa(this.i - 1); }
@@ -92,7 +94,7 @@ class Som extends EventTarget {
   }
   acabouFaixa() {
     if (this.modo === 'album') this.longe = Math.max(this.longe, this.antes[this.i] + this.faixa.duracao);
-    if (this.i < this.album.lista.length - 1) { this.i++; this.carregar(0); if (this.modo === 'lista') this.trocarDisco(1, true); else this.tocar(); this.muda(); this.salvar(); return; }
+    if (this.i < this.album.lista.length - 1) { this.i++; this.carregar(0); if (this.modo === 'lista' || this.cruza(this.i - 1, this.i)) this.trocarDisco(1, true, true); else this.tocar(); this.muda(); this.salvar(); return; }
     this.querTocar = this.tocando = false; const fim = this.album, modo = this.modo;
     if (modo === 'album') this.terminar(); else if (this.lugar) { api('PUT', '/api/onde/' + this.lugar, {}).then(() => this.dispatchEvent(new Event('salvou'))).catch(() => {}); this.lugar = null; } this.muda(); this.dispatchEvent(new CustomEvent('fim', { detail: { album: fim, modo } }));
   }

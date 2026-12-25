@@ -371,6 +371,30 @@ ver("onde cada um parou vai junto", e1["faixa_id"] == 3 and e1["pos"] == 30 and 
 ver("favorito e nota vao junto", k.execute("SELECT alvo FROM favoritos").fetchone()[0] == "1" and tuple(k.execute("SELECT alvo, nota FROM notas").fetchone()) == ("1", 9))
 k.close()
 shutil.rmtree(T3)
+# ---- app da TV: endereco curto, sem entrar
+r = cli().get("/app.apk")
+ver("o app da TV baixa sem entrar", r.status_code == 200 and r.data[:4] == b"PK\x03\x04" and b"classes.dex" in r.data and "attachment" in r.headers["Content-Disposition"], r.status_code)
+ver("ajuste de virar o disco", c.patch("/api/me/prefs", json={"lados": "eu"}, headers=H).json["lados"] == "eu" and c.patch("/api/me/prefs", json={"lados": "x"}, headers=H).status_code == 400)
+
+# ---- discos: etiqueta, pasta, nome do arquivo ou nome do album
+for nome, esperado in (("Mellon Collie (Disc 1)", ("Mellon Collie", 1)), ("Mellon Collie [CD 2: Twilight to Starlight]", ("Mellon Collie", 2)), ("Album - Disco Dois", ("Album", 2)), ("Album, Disc Two", ("Album", 2)), ("The Wall CD1", ("The Wall", 1)),
+                       ("Disco 2", ("Disco 2", 0)), ("CD 1", ("CD 1", 0)), ("Discovery", ("Discovery", 0)), ("Meu Disco 2", ("Meu Disco 2", 0)), ("ABCD 3", ("ABCD 3", 0)), ("1989 (Deluxe)", ("1989 (Deluxe)", 0)), ("", ("", 0)), ("Discotheque - Discos 80", ("Discotheque - Discos 80", 0))):
+    ver("disco no nome: " + (nome or "vazio"), B.sem_disco(nome) == esperado, B.sem_disco(nome))
+
+
+def dois(rel, album=lambda d: "The Wall", tag=lambda d: 1, n=lambda d, i: i):
+    return B.agrupar([fx(d * 20 + i, rel(d, i), album(d), "Pink Floyd", "Pink Floyd", d=tag(d), n=n(d, i), nome="d%dm%d" % (d, i), ano=1979) for d in (1, 2) for i in range(1, 6)])
+
+
+CERTO = [(d, "d%dm%d" % (d, i)) for d in (1, 2) for i in range(1, 6)]
+for nome, g in {"etiqueta certa": dois(lambda d, i: "P/W/%d%d.flac" % (d, i), tag=lambda d: d), "pastas CD1 e CD2, sem etiqueta": dois(lambda d, i: "P/W/CD%d/%02d.flac" % (d, i)), "pastas The Wall CD1 e CD2": dois(lambda d, i: "P/The Wall CD%d/%02d.flac" % (d, i)),
+                "pastas (Disc 1) e (Disc 2)": dois(lambda d, i: "P/The Wall (Disc %d)/%02d.flac" % (d, i)), "nome do album com o disco": dois(lambda d, i: "P/W/%d%d.flac" % (d, i), album=lambda d: "The Wall (Disc %d)" % d),
+                "arquivos 1-01 e 2-01": dois(lambda d, i: "P/W/%d-%02d Nome.flac" % (d, i)), "numeros 101 e 201": dois(lambda d, i: "P/W/%d%02d Nome.flac" % (d, i), n=lambda d, i: d * 100 + i)}.items():
+    ver("dois discos: " + nome, len(g) == 1 and [(f["disco"], f["nome"]) for f in g[0]] == CERTO and B.ficha(g[0])["discos"] == 2 and B.ficha(g[0])["nome"] == "The Wall", [[(f["disco"], f["nome"]) for f in x] for x in g])
+g = B.agrupar([fx(i, "A/B/%d.flac" % i, "Longo", "A", "A", n=i, nome="m%d" % i) for i in range(1, 131)])
+ver("album com mais de 100 faixas continua um disco", len(g) == 1 and B.ficha(g[0])["discos"] == 1)
+sd = det("Serra Dupla")
+ver("a tela recebe o disco de cada faixa", [f["disco"] for f in sd["lista"]] == [1, 2] and sd["discos"] == 2)
 ver("nomes de arquivo", [B._do_nome(x) for x in ("01 Titulo.mp3", "1-03 - Titulo.mp3", "07. 99 Luas.mp3", "1979.mp3", "A - B - 02 C - D.flac")] == [{"n": 1, "nome": "Titulo"}, {"n": 3, "nome": "Titulo", "disco": 1}, {"n": 7, "nome": "99 Luas"}, {"nome": "1979"}, {"artista": "A", "album": "B", "n": 2, "nome": "C - D"}],
     [B._do_nome(x) for x in ("01 Titulo.mp3", "1-03 - Titulo.mp3", "07. 99 Luas.mp3", "1979.mp3", "A - B - 02 C - D.flac")])
 ver("nomes de pasta", B._da_pasta("Artista - Album (2019) [FLAC 24-96]") == {"artista": "Artista", "album": "Album", "ano": 2019} and B._da_pasta("Fulano/1994 - Disco") == {"artista": "Fulano", "album": "Disco", "ano": 1994}, B._da_pasta("Fulano/1994 - Disco"))

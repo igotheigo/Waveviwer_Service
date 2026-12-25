@@ -118,6 +118,9 @@ export const formato = (q) => (M4A[q.codec] ? 'M4A' : q.codec);
 /* 'FLAC 24 bits / 96 kHz', 'MP3 320 kbps', 'M4A 256 kbps' */
 export const qualidade = (q) => (q.bits ? `${formato(q)}${q.codec === 'ALAC' ? ' (ALAC)' : ''} ${q.bits} bits / ${khz(q.hz)} kHz` : `${formato(q)}${q.codec === 'AAC' ? ' (AAC)' : ''} ${q.vbr ? 'cerca de ' : ''}${q.kbps} kbps`);
 
+/* titulo de disco ou lado dentro da lista de faixas */
+export const tituloParte = (t) => (t ? `<li class="qual-disco"><h3>${t.nome}</h3><small>${plural(t.n, 'faixa', 'faixas')}, ${tempo(t.dur)}</small></li>` : '');
+
 const T = {
   x: '<path d="M6 6l12 12M18 6L6 18"/>', volta: '<path d="M14.5 5L8 12l6.500 7"/>', baixo: '<path d="M5 9l7 6.500L19 9"/>', dir: '<path d="M9.500 5l6.500 7-6.500 7"/>', mais: '<path d="M12 5v14M5 12h14"/>', certo: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   ouvindo: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.700"/><path d="M12 6.300a5.700 5.700 0 0 1 5.700 5.700"/>', albuns: '<rect x="4" y="8" width="16" height="12" rx="2.200"/><path d="M6.500 4.800h11M5.300 6.400h13.400" />', busca: '<circle cx="10.500" cy="10.500" r="6.200"/><path d="M15.200 15.200L20 20"/>',
