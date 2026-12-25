@@ -11,7 +11,7 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `mola.js` - molas, impulso, resistência na borda
 - `vitrola.js` - o toca-discos em 3D (só CSS): troca completa (um relógio que anda para a frente e para trás), troca rápida (`trocaRapida`: dois discos em molas que se revezam), virar de lado (`virar`: relógio `tv`), braço, agulha, giro, pintura do disco
 - `braco.js` - braço, agulha, contrapeso, base e apoio em WebGL (curvo e reto), com reflexo, sombra macia e modo leve para aparelho fraco. Sem WebGL, a vitrola usa o braço simples de CSS
-- `lados.js` - divide o álbum em discos e em lados (corte entre duas faixas, perto do meio), e os títulos da lista
+- `lados.js` - divide o álbum onde o disco vira: nos discos oficiais ou, se for um só, em lado A e B (corte entre duas faixas, perto do meio); e os títulos da lista
 - `tv.js` - modo TV: foco por zonas com as setas, OK, Voltar, botões que somem, tela acesa. Conversa com o app Android por `window.WaveApp` e recebe `__wvVoltar`, `__wvPausar`, `__wvTecla`
 - `som.js` - motor de som: modos `album`, `solta` e `lista` (playlists; cada faixa traz o disco dela em `alb`; `lugar` = onde guardar o ponto em que parou), dois `<audio>` para emendar as faixas, tela de bloqueio, gravação do lugar
 - `gosto.js` - favoritos e notas: memória no aparelho, envio (com volta se o servidor recusar), coração, estrelas, folha da música. Avisa todo mundo pelo evento `wv-gosto`

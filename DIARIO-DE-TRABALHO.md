@@ -36,10 +36,11 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 13. Braço curvo e braço reto, à escolha nos Ajustes.
 14. Virar o disco no meio (lado A e B) é opcional. Álbum de 2 discos mostra o que é do disco 1 e do disco 2.
 15. Modo TV para a Mi Box, com o controle remoto.
+16. Virar segue os discos oficiais: com disco 1 e 2, vira só entre eles, sem partir cada um ao meio. Lado A e B só em álbum de um disco.
+17. O toca-discos não pode sair do lugar por causa do tamanho do nome da música.
 
 ## Escolhas do Claude (fáceis de mudar)
 - Virar o disco começa desligado. "Eu viro" só espera com o toca-discos na tela; fechado ou com a tela apagada, vira sozinho. Vale para Ouvir álbum; música solta vira sem esperar; playlist não vira.
-- Entre o disco 1 e o 2 o disco é trocado, não virado. Letras seguem o vinil: disco 2 tem lados C e D.
 - Na TV, sair do app pausa a música, e a tela só fica acesa enquanto toca.
 - Uma música entra uma vez só em cada playlist.
 - Embaralhar não guarda onde parou.
@@ -94,3 +95,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - TV: app Android novo (pasta `android/`, feito a partir do PicoCluster), chave de assinatura própria. Foco por zonas, como no PicoCluster.
 - NÃO verificado em aparelho real: o APK nunca rodou (aqui não há emulador), nem a fluidez e o som na Mi Box.
 - PRÓXIMO: teste do Igor na Mi Box.
+
+### 25/12/2026 - versão 4.1: virar segue os discos, título com espaço fixo
+- O Igor ligou "Virar o disco" no Mellon Collie (2 discos, 28 faixas) e viu 4 lados. A versão 4 imitava o vinil duplo (A, B, C, D); ele quer os discos oficiais. Agora o disco 1 fica de um lado e o 2 do outro.
+- Nome de música em duas linhas empurrava o toca-discos. O título agora tem sempre o espaço de duas linhas, encostado embaixo (há teste em 6 tamanhos de tela).

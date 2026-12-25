@@ -12,15 +12,14 @@ const naLista = () => som.modo === 'lista';
 const frac = () => { if (!som.total) return 0; const f = som.faixa, l = lado(); return naLista() ? f.de + (f.ate - f.de) * Math.min(1, som.pos / f.duracao) : l ? Math.min(1, Math.max(0, (som.noAlbum - l.ini) / l.dur)) : som.noAlbum / som.total; };
 /* o caminho de volta: de um ponto do disco para segundos do album */
 const emSegundos = (f) => { const q = som.faixa, l = lado(); return naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : l ? l.ini + Math.min(l.dur - 0.5, f * l.dur) : f * som.total; };
-/* lados (ajuste "Virar o disco"): o lado em que uma faixa esta, ou null quando o disco nao vira */
+/* lados (ajuste "Virar o disco"): a parte em que uma faixa esta (disco 1 e 2, ou lado A e B), ou null quando o disco nao vira */
 const partidos = new WeakMap();
 const lados = (a) => { let l = partidos.get(a.lista); if (!l) partidos.set(a.lista, l = ladosDe(a.lista)); return l; };
 const lado = (i = som.i) => { if (!som.album || naLista() || !temLados(prefs())) return null; const l = lados(som.album); return l.length > 1 ? l.find((x) => i < x.ate) : null; };
 /* o que deveria estar no prato agora: album e lado. discoDe guarda o que esta. */
 const chave = () => { const l = lado(); return som.disco.id + (l ? '/' + l.k : ''); };
 const marcas = (a) => { if (a.cortes) return a.cortes; const l = a === som.disco && lado(), fs = l ? a.lista.slice(l.de, l.ate) : a.lista; let s = 0; const t = l ? l.dur : a.duracao || 1; return fs.slice(0, -1).map((f) => (s += f.duracao) / t); };
-const prato = (a, imagem) => ({ imagem, marcas: marcas(a), f: frac(), lado: lado()?.letra || '' });
-const nomeLado = (l) => (discosDe(som.album.lista).length > 1 ? `Disco ${l.disco}, lado ${l.letra}` : `Lado ${l.letra}`);
+const prato = (a, imagem) => ({ imagem, marcas: marcas(a), f: frac(), lado: lado()?.marca || '' });
 const imagens = new Map();
 function carregaImagem(a) { const u = srcCapa(a, 'g'); if (!imagens.has(u)) { if (imagens.size > 6) imagens.delete(imagens.keys().next().value); imagens.set(u, new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { if (i.dataset.reserva) return r(i); i.dataset.reserva = 1; i.src = srcCapa({ ...a, capa: '' }); }; i.src = u; })); } return imagens.get(u); }
 const mudaTexto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
@@ -94,14 +93,14 @@ async function comecar(album, de) {
   if (mesmo) { v.dormir(false); v.agulha(frac()); atualiza(); return; }
   discoDe = chave(); if (!voa) { if (!jaAberto) await espera(reduz() ? 0 : 160); if (passe === comecar.n) { v.por(prato(album, imagem)); atualiza(); } }
 }
-/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Mudou de lado no album: vira o disco, ou troca pelo disco 2.
+/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Passou do disco 1 para o 2, ou do lado A para o B: vira.
    Sem ninguem olhando, a musica entra na hora. Com "Eu viro", o fim do lado espera a pessoa. */
 async function trocar({ dir, toca, fim }) {
   esperaVirar = !!(fim && aberto && !document.hidden && som.modo === 'album' && lado() && prefs().lados === 'eu'); if (esperaVirar) { som.pausar(); v.descansar(); atualiza(); return; }
   const passe = (comecar.n = (comecar.n || 0) + 1), d = som.disco; limites(); atualiza(); if (!aberto || document.hidden) { if (toca) som.tocar(); return; }
   if (discoDe === chave() && v.temDisco) { if (toca) v.agulha(frac()); else v.agulhaNoAr(frac()); atualiza(); return; }
   v.chegando = toca; const imagem = await carregaImagem(d); if (passe !== comecar.n) return; if (!aberto || document.hidden) { v.chegando = false; if (toca) som.tocar(); return; }
-  const encosta = v.chegando, [de, k] = String(discoDe).split('/'), l = lado(), vira = l && k && de === String(d.id) && lados(d)[k].disco === l.disco; discoDe = chave();      // mesmo disco: vira. Outro disco: troca
+  const encosta = v.chegando, [de, k] = String(discoDe).split('/'), vira = lado() && k && de === String(d.id); discoDe = chave();      // mesmo album: vira. Outro album: troca
   if (vira) v.virar({ ...prato(d, imagem), dir, encosta }); else v.trocaRapida({ ...prato(d, imagem), dir, encosta }); atualiza();
 }
 /* agulha no ponto certo, virando ou trocando o disco antes, se for preciso */
@@ -154,8 +153,8 @@ function atualiza() {
   const f = som.faixa, album = som.modo === 'album', toca = som.querTocar || !!v.chegando;
   raiz.classList.toggle('modo-album', album); raiz.classList.toggle('esperando', !!som.esperando);
   const l = lado(), espera = esperaVirar && discoDe !== chave() && !v.chegando, ant = espera && lados(a)[l.k - 1], b2 = $('.virar', raiz); if (!espera) esperaVirar = false;
-  if (!arrastando) mudaTexto($('.toc-modo', raiz), ant ? `Fim do lado ${ant.letra}` : album ? (l ? nomeLado(l) : discosDe(a.lista).length > 1 ? `Ouvindo o disco ${f.disco}` : 'Ouvindo o álbum') : naLista() ? a.nome : 'Música solta');
-  b2.hidden = !ant; if (ant) mudaTexto(b2, ant.disco === l.disco ? `Virar para o lado ${l.letra}` : `Pôr o disco ${l.disco}`);
+  if (!arrastando) mudaTexto($('.toc-modo', raiz), ant ? `Fim do ${ant.nome.replace(/^./, (x) => x.toLowerCase())}` : album ? (l ? l.nome : discosDe(a.lista).length > 1 ? `Ouvindo o disco ${f.disco}` : 'Ouvindo o álbum') : naLista() ? a.nome : 'Música solta');
+  b2.hidden = !ant; if (ant) mudaTexto(b2, `Virar para o ${l.nome.replace(/^./, (x) => x.toLowerCase())}`);
   mudaTexto($('.toc-nome h2', raiz), f.nome); const ar = $('.toc-artista', raiz); mudaTexto(ar, `${f.artista || d.artista}, ${d.nome}`); ar.href = '#/album/' + d.id;
   const g = $('.toc-gosto', raiz); if (g.dataset.f !== String(f.id)) { g.dataset.f = f.id; g.replaceChildren(coracao('faixa', f.id, f.nome, 'limpo')); }
   const n = notaDe('faixa', f.id); mudaTexto($('.avaliar span', raiz), n ? numero(n) : 'Nota'); $('.avaliar', raiz).setAttribute('aria-label', n ? `Nota desta música: ${numero(n)}. Mudar` : 'Dar nota a esta música'); $('.avaliar', raiz).classList.toggle('sem', !n);

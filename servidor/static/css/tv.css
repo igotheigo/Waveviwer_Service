@@ -17,7 +17,7 @@ html.tv{--mx:3rem;--my:1.6rem;--pe:6.2rem;font-size:clamp(16px,1.75vw,42px);scro
 .tv #pe{width:auto;max-width:calc(100% - 2*var(--mx));bottom:var(--my);display:flex;align-items:stretch;gap:.7rem}.tv #barra{width:25rem;flex:none}.tv #mini{width:17rem;height:auto;min-height:3.9rem}
 /* toca-discos em tela cheia */
 .tv #tocador{grid-template:auto minmax(0,1fr)/minmax(0,1.45fr) minmax(0,1fr)}.tv .toc-topo{padding:var(--my) var(--mx) 0}.tv .toc-palco{margin:1rem 0 1rem 1.6rem;grid-row:1/3}.tv .toc-info{padding:0 var(--mx) 0 .4rem;max-width:none}
-.tv .toc-nome h2{font-size:clamp(1.9rem,3.7vw,6rem);line-height:1.12;padding-bottom:.05em}.tv .toc-nome p{font-size:1.2rem}.tv .toc-qual{font-size:1.02rem}.tv .toc-modo{font-size:1.05rem}.tv .vol{display:none}.tv .toc-pe{justify-content:center}
+.tv .toc-nome{--t:clamp(1.9rem,3.7vw,6rem)}.tv .toc-nome p{font-size:1.2rem}.tv .toc-qual{font-size:1.02rem}.tv .toc-modo{font-size:1.05rem}.tv .vol{display:none}.tv .toc-pe{justify-content:center}
 .tv .toc-topo button,.tv .toc-botoes,.tv .toc-pe,.tv .toc-gosto,.tv .fio b{transition:opacity .6s ease,transform .1s ease-out}.tv .quieto :is(.toc-topo button,.toc-botoes,.toc-pe,.toc-gosto,.fio b){opacity:0}.tv .quieto :focus{outline-color:transparent}
 .tv .folha{max-height:90vh;width:32rem}.tv .toc-fim{padding:2rem var(--mx)}.tv .toc-fim img{width:min(30vw,38vh)}
 .tv .linha2 .mais{display:none}
