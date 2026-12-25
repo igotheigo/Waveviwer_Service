@@ -72,3 +72,8 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 
 ### 25/12/2026 - versão 3.1: som da agulha
 - O Igor achou o som da agulha estridente, parecido com chiado. Era ruído em volta de 1900 Hz; virou uma batida grave e macia (210 a 95 Hz, com um pouco de 330 Hz para aparecer no alto-falante do celular). Dá para desligar em Ajustes, "Som da agulha".
+
+### 25/12/2026 - versão 3.2: um álbum é um álbum só
+- O Igor viu o Demon Days (Gorillaz) repartido em 4. Causa no código: quando faixas repetiam o número (ou estavam em pastas separadas), o álbum era dividido pela pasta, pelo formato e, por fim, pelo artista de cada faixa. Não vi os arquivos dele: os testes cobrem 11 arrumações possíveis das etiquetas e pastas.
+- Agora junta pelo nome do álbum. Só fica separado: cópia das mesmas músicas (FLAC e MP3, normal e de luxo), outro álbum de mesmo nome (Weezer azul e verde) e artistas diferentes (Greatest Hits). Convidado (feat., vírgula, &) nunca divide.
+- Ao juntar pedaços, onde cada um parou, o favorito e a nota vão para o álbum inteiro (`_levar`).

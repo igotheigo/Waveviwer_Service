@@ -308,8 +308,8 @@ varre()
 
 
 # ---- agrupar: casos dificeis, sem arquivo
-def fx(i, rel, album="", aa="", art="", d=1, n=0, codec="FLAC", junta=False):
-    return {"id": i, "rel": rel, "nome": "x", "artista": art, "disco": d, "n": n, "codec": codec, "bits": 16, "hz": 44100, "kbps": 900, "vbr": 0, "nivel": "cd", "duracao": 10, "et": {"album": album, "albumartista": aa, "ano": 0, "genero": "", "junta": junta}}
+def fx(i, rel, album="", aa="", art="", d=1, n=0, codec="FLAC", junta=False, nome="", ano=0):
+    return {"id": i, "rel": rel, "nome": nome or "x%d" % n, "artista": art, "disco": d, "n": n, "codec": codec, "bits": 16, "hz": 44100, "kbps": 900, "vbr": 0, "nivel": "cd", "duracao": 10, "et": {"album": album, "albumartista": aa, "ano": ano, "genero": "", "junta": junta}}
 
 
 g = B.agrupar([fx(1, "a/FLAC/1.flac", "Um", "Z", n=1), fx(2, "a/FLAC/2.flac", "Um", "Z", n=2), fx(3, "a/MP3/1.mp3", "Um", "Z", n=1, codec="MP3"), fx(4, "a/MP3/2.mp3", "Um", "Z", n=2, codec="MP3")])
@@ -318,6 +318,59 @@ g = B.agrupar([fx(1, "todas/1.mp3", "Greatest Hits", "", "Um", n=1), fx(2, "toda
 ver("Greatest Hits de artistas diferentes na mesma pasta", sorted(sorted(f["id"] for f in x) for x in g) == [[1, 2], [3]])
 g = B.agrupar([fx(1, "col/1.mp3", "Trilha", "", "Um", n=1, junta=True), fx(2, "col/2.mp3", "Trilha", "", "Dois", n=2, junta=True), fx(3, "col/3.mp3", "Trilha", "", "Dois", n=3)])
 ver("coletanea fica junta", len(g) == 1 and B.ficha(g[0])["artista"] == "Vários artistas", [len(x) for x in g])
+
+# o caso do Igor: Demon Days, um convidado por faixa, aparecia como 4 albuns
+CONV = ["Gorillaz", "Gorillaz", "Gorillaz", "Gorillaz", "Gorillaz feat. Neneh Cherry", "Gorillaz, De La Soul", "Gorillaz", "Gorillaz & Ike Turner", "Gorillaz; MF DOOM", "Gorillaz", "Gorillaz", "Shaun Ryder/Gorillaz"]
+
+
+def dd(pasta=lambda i, a: "Gorillaz/Demon Days", aa=lambda a: "Gorillaz", n=lambda i: i + 1):
+    return B.agrupar([fx(i, "%s/%02d.flac" % (pasta(i, a), i), "Demon Days", aa(a), a, n=n(i), nome="m%d" % i, ano=2005) for i, a in enumerate(CONV)])
+
+
+def um(g):
+    return len(g) == 1 and len(g[0]) == 12 and B.ficha(g[0])["artista"] == "Gorillaz"
+
+
+for nome, g in {"etiquetas certas": dd(), "numero repetido": dd(n=lambda i: max(i, 1)), "sem numero": dd(n=lambda i: 0), "todas com numero 1": dd(n=lambda i: 1),
+                "sem artista do album": dd(aa=lambda a: ""), "sem artista do album e numero repetido": dd(aa=lambda a: "", n=lambda i: max(i, 1)),
+                "convidado como artista do album": dd(aa=lambda a: a), "uma pasta por artista": dd(lambda i, a: a.replace("/", "_") + "/Demon Days"),
+                "uma pasta por artista e numero repetido": dd(lambda i, a: a.replace("/", "_") + "/Demon Days", n=lambda i: max(i, 1)),
+                "uma pasta por artista, sem artista do album": dd(lambda i, a: a.replace("/", "_") + "/Demon Days", aa=lambda a: "", n=lambda i: max(i, 1)),
+                "convidados com numero 1, cada um na sua pasta": dd(lambda i, a: a.replace("/", "_") + "/Demon Days", n=lambda i: i + 1 if CONV[i] == "Gorillaz" else 1)}.items():
+    ver("Demon Days e um album so: " + nome, um(g), [(len(x), B.ficha(x)["artista"]) for x in g])
+g = B.agrupar([fx(i + 20 * k, "Weezer/%s/%d.flac" % (c, i), "Weezer", "Weezer", "Weezer", n=i, nome="%s%d" % (c, i), ano=a) for k, (c, a) in enumerate((("azul", 1994), ("verde", 2001))) for i in range(1, 11)])
+ver("dois albuns diferentes com o mesmo nome continuam dois", sorted(len(x) for x in g) == [10, 10])
+g = B.agrupar([fx(i, "Q/GH/%d.flac" % i, "Greatest Hits", "Queen", "Queen & David Bowie" if i == 3 else "Queen", n=i, nome="q%d" % i) for i in range(1, 9)] + [fx(50 + i, "B/GH/%d.flac" % i, "Greatest Hits", "David Bowie", "David Bowie", n=i, nome="b%d" % i) for i in range(1, 12)])
+ver("Greatest Hits de dois artistas, com um dueto", sorted(len(x) for x in g) == [8, 11])
+g = B.agrupar([fx(i, "A/%s/%d.flac" % (e, i), "Disco", "A", "A", n=i % 20, nome="m%d" % (i % 20)) for e, r in (("normal", range(1, 11)), ("luxo", range(21, 36))) for i in r])
+ver("edicao normal e de luxo continuam separadas", sorted(len(x) for x in g) == [10, 15])
+
+# quem ja tinha o album partido em dois: ao juntar, o lugar, o favorito e a nota vao junto
+T3 = Path(tempfile.mkdtemp())
+(T3 / "m").mkdir()
+apj = A.create_app({"DATA": str(T3 / "data"), "MUSICA": str(T3 / "m")})
+cj = apj.test_client()
+cj.post("/api/setup", json={"username": "igor", "password": "segredo1"}, headers=H)
+k = sqlite3.connect(str(T3 / "data" / "waveviwer.db"))
+k.row_factory = sqlite3.Row
+for aid_, n_ in ((1, 4), (2, 2)):
+    k.execute("INSERT INTO albuns(id,nome,artista,faixas_n) VALUES(?,'Demon Days','Gorillaz',?)", (aid_, n_))
+for fid, (alb, pos, n_, art) in {1: (1, 0, 1, "Gorillaz"), 2: (1, 1, 2, "Gorillaz"), 3: (1, 2, 4, "Gorillaz"), 4: (1, 3, 6, "Gorillaz"), 5: (2, 0, 3, "Gorillaz, De La Soul"), 6: (2, 1, 5, "Gorillaz, De La Soul")}.items():
+    k.execute("INSERT INTO faixas(id,rel,album_id,pos,n,nome,artista,duracao,codec,bits,hz,kbps,nivel,size,mtime,et) VALUES(?,?,?,?,?,?,?,100,'FLAC',16,44100,900,'cd',1,1,?)",
+              (fid, "G/%d.flac" % fid, alb, pos, n_, "m%d" % n_, art, json.dumps({"album": "Demon Days", "albumartista": "Gorillaz", "ano": 2005, "genero": "", "junta": False})))
+k.execute("INSERT INTO escutas(user_id,album_id,faixa_id,pos,longe,comecou,mexeu) VALUES(1,1,3,30,230,1,1)")
+k.execute("INSERT INTO escutas(user_id,album_id,faixa_id,pos,longe,comecou,mexeu) VALUES(2,2,6,20,120,1,1)")
+k.execute("INSERT INTO favoritos VALUES(1,'album','2',5)")
+k.execute("INSERT INTO notas VALUES(1,'album','2',9,5)")
+k.commit()
+for _ in range(2):                                             # a segunda vez nao pode mudar mais nada
+    apj.varredura._montar(k, time.time(), capas=False)
+ver("os dois pedacos viram um, na ordem do disco", [r[0] for r in k.execute("SELECT id FROM faixas WHERE album_id=1 ORDER BY pos")] == [1, 2, 5, 3, 6, 4] and k.execute("SELECT COUNT(*) FROM albuns").fetchone()[0] == 1)
+e1, e2 = (k.execute("SELECT * FROM escutas WHERE user_id=? AND album_id=1", (u_,)).fetchone() for u_ in (1, 2))
+ver("onde cada um parou vai junto", e1["faixa_id"] == 3 and e1["pos"] == 30 and e1["longe"] == 330 and e2 is not None and e2["faixa_id"] == 6 and e2["longe"] == 420, (dict(e1), e2 and dict(e2)))
+ver("favorito e nota vao junto", k.execute("SELECT alvo FROM favoritos").fetchone()[0] == "1" and tuple(k.execute("SELECT alvo, nota FROM notas").fetchone()) == ("1", 9))
+k.close()
+shutil.rmtree(T3)
 ver("nomes de arquivo", [B._do_nome(x) for x in ("01 Titulo.mp3", "1-03 - Titulo.mp3", "07. 99 Luas.mp3", "1979.mp3", "A - B - 02 C - D.flac")] == [{"n": 1, "nome": "Titulo"}, {"n": 3, "nome": "Titulo", "disco": 1}, {"n": 7, "nome": "99 Luas"}, {"nome": "1979"}, {"artista": "A", "album": "B", "n": 2, "nome": "C - D"}],
     [B._do_nome(x) for x in ("01 Titulo.mp3", "1-03 - Titulo.mp3", "07. 99 Luas.mp3", "1979.mp3", "A - B - 02 C - D.flac")])
 ver("nomes de pasta", B._da_pasta("Artista - Album (2019) [FLAC 24-96]") == {"artista": "Artista", "album": "Album", "ano": 2019} and B._da_pasta("Fulano/1994 - Disco") == {"artista": "Fulano", "album": "Disco", "ano": 1994}, B._da_pasta("Fulano/1994 - Disco"))

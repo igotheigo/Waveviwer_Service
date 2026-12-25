@@ -178,42 +178,116 @@ def ler(cheio, rel):
 
 
 # ---------------- juntar em albuns ----------------
+SEPARA = re.compile(r"\s*(?:[;,/&\u2022]|\(|\)|\[|\]|\b(?:feat|ft|featuring|with|part|participacao|com)\b\.?|\s[x+]\s)\s*", re.I)
+VARIOS = {"varios", "varios artistas", "various", "various artists", "va", "v.a.", "varios interpretes"}
+
+
+def nomes_de(artista):
+    """'Gorillaz feat. De La Soul' -> ['gorillaz', 'de la soul']. O primeiro e o dono."""
+    return [x for x in (y.strip(" .-") for y in SEPARA.split(sem_acento(artista))) if x] or ([sem_acento(artista)] if artista else [])
+
+
+def dono_de(fs):
+    """O artista que aparece em mais faixas; no empate, o que mais vezes vem primeiro."""
+    em, frente = Counter(), Counter()
+    for f in fs:
+        ns = nomes_de(f["artista"])
+        em.update(set(ns))
+        frente.update(ns[:1])
+    return max(em, key=lambda x: (em[x], frente[x], x)) if em else ""
+
+
+def _numeros(fs):
+    return [(f["disco"], f["n"]) for f in fs if f["n"]]
+
+
+def _repete(fs):
+    c = Counter(_numeros(fs))
+    return bool(c) and max(c.values()) > 1
+
+
+def _separar_copias(fs, chave):
+    """Um album com pedacos em lugares diferentes e UM album. So fica separado o que e mesmo outro disco:
+    copia das mesmas musicas (FLAC e MP3, normal e de luxo) ou outro album de nome igual (numeros que batem de frente)."""
+    d = defaultdict(list)
+    for f in fs:
+        d[chave(f)].append(f)
+    prontos = []
+    for p in sorted(d.values(), key=lambda x: -len(x)):
+        for alvo in prontos:
+            tem, nums = {sem_acento(f["nome"]) for f in alvo}, set(_numeros(alvo))
+            pequeno = len(p) * 2 < len(alvo)
+            novas = [f for f in p if sem_acento(f["nome"]) not in tem]
+            if not novas or (len(novas) < len(p) and not pequeno):
+                continue
+            batem = sum(x in nums for x in _numeros(novas))
+            anos = {f["et"]["ano"] for f in alvo + novas if f["et"]["ano"]}
+            if batem * 2 > len(_numeros(novas)) and not (pequeno and len(anos) < 2):
+                continue
+            alvo.extend(novas)
+            p = [f for f in p if sem_acento(f["nome"]) in tem]
+            break
+        if p:
+            prontos.append(p)
+    return prontos
+
+
+def _por_album(fs, titulos):
+    """Todas as faixas com o mesmo nome de album -> um grupo por album de verdade. Quem canta em cada faixa nao divide o album."""
+    grupos, sem_dono = defaultdict(list), defaultdict(list)
+    for f in fs:
+        aa = sem_acento(f["et"]["albumartista"])
+        if aa in VARIOS or (f["et"]["junta"] and not aa):
+            grupos[""].append(f)
+        elif aa:
+            grupos[nomes_de(aa)[0]].append(f)
+        else:
+            sem_dono[raiz_de(f["rel"])].append(f)
+    onde = defaultdict(set)
+    for k, g in grupos.items():
+        for f in g:
+            onde[raiz_de(f["rel"])].add(k)
+    for r, g in sem_dono.items():                              # sem "artista do album": vale o da pasta; se nao ha, o artista que mais aparece
+        if len(onde[r]) == 1:
+            grupos[next(iter(onde[r]))].extend(g)
+            continue
+        while g:
+            dono = dono_de(g)
+            dele = [f for f in g if dono in nomes_de(f["artista"])] or g
+            nums, tem = set(_numeros(dele)), {f["id"] for f in dele}
+            dele = g if not _repete(g) else dele + [f for f in g if f["id"] not in tem and f["n"] and (f["disco"], f["n"]) not in nums]
+            grupos[dono if len([f for f in dele if dono in nomes_de(f["artista"])]) * 2 >= len(dele) else ("pasta", r)].extend(dele)
+            ids = {f["id"] for f in dele}
+            g = [f for f in g if f["id"] not in ids]
+    # etiqueta que pos o convidado como "artista do album": volta para o disco do dono
+    for k in sorted(grupos, key=lambda x: len(grupos[x])):
+        g = grupos[k]
+        for k2 in sorted(grupos, key=lambda x: -len(grupos[x])):
+            g2 = grupos[k2]
+            if k2 == k or len(g2) < len(g) or not g2:
+                continue
+            citado = isinstance(k2, str) and k2 and all(k2 in nomes_de(f["artista"]) + nomes_de(f["et"]["albumartista"]) for f in g)
+            raizes = {raiz_de(f["rel"]) for f in g + g2}
+            if citado or (len(raizes) == 1 and len(titulos[next(iter(raizes))]) == 1 and not _repete(g + g2)):
+                g2.extend(g)
+                grupos[k] = []
+                break
+    return [g for g in grupos.values() if g]
+
+
 def agrupar(faixas):
     """faixas: dicts com id, rel, nome, artista, disco, n, codec, et. Devolve listas de faixas, uma por album."""
-    com, pasta, soltas = defaultdict(list), defaultdict(list), defaultdict(list)
+    nomes, soltas, titulos = defaultdict(list), defaultdict(list), defaultdict(set)
     for f in faixas:
-        r, alb, aa = raiz_de(f["rel"]), sem_acento(f["et"]["album"]), sem_acento(f["et"]["albumartista"])
-        if f["et"]["junta"] and not aa:
-            aa = "varios"
-        if alb and aa:
-            com[(alb, aa)].append(f)
-        elif alb:
-            pasta[(alb, r)].append(f)
+        r, alb = raiz_de(f["rel"]), sem_acento(f["et"]["album"])
+        titulos[r].add(alb)
+        if alb:
+            nomes[alb].append(f)
         else:
             soltas[r].append(f)
-    onde = defaultdict(set)
-    for k, fs in com.items():
-        for f in fs:
-            onde[(k[0], raiz_de(f["rel"]))].add(k)
-    grupos = list(com.values())
-    for k, fs in pasta.items():                                # sem "artista do album": entra no album de mesmo nome da mesma pasta, se for um so
-        if len(onde.get(k, ())) == 1:
-            com[next(iter(onde[k]))].extend(fs)
-        else:
-            grupos.append(fs)
-    grupos += list(soltas.values())
-
-    def parte(fs, chave):
-        """Duas copias do mesmo album (FLAC e MP3, edicao normal e de luxo) nao viram um album com tudo dobrado."""
-        vistos = Counter((f["disco"], f["n"]) for f in fs if f["n"])
-        if not vistos or max(vistos.values()) < 2:
-            return [fs]
-        d = defaultdict(list)
-        for f in fs:
-            d[chave(f)].append(f)
-        return list(d.values())
-    for chave in (lambda f: raiz_de(f["rel"]), lambda f: f["codec"], lambda f: sem_acento(f["artista"])):
-        grupos = [p for g in grupos for p in parte(g, chave)]
+    grupos = [g for fs in nomes.values() for g in _por_album(fs, titulos)] + list(soltas.values())
+    for chave in (lambda f: raiz_de(f["rel"]), lambda f: f["codec"]):
+        grupos = [p for g in grupos for p in _separar_copias(g, chave)]
 
     def natural(f):
         return [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", sem_acento(f["rel"]))]
@@ -233,6 +307,12 @@ def ficha(fs):
     aa = comum(f["et"]["albumartista"] for f in fs)
     if not aa:
         arts = {sem_acento(f["artista"]) for f in fs if f["artista"]}
+        dono = dono_de(fs)
+        dele = [f["artista"] for f in fs if dono and dono in nomes_de(f["artista"])]
+        if len(arts) > 1 and len(dele) * 2 > len(fs) and not any(f["et"]["junta"] for f in fs):
+            so = [a for a in dele if len(nomes_de(a)) == 1]     # "Gorillaz", e nao "Gorillaz feat. Fulano"
+            aa = comum(so) or comum(dele)
+    if not aa:
         aa = comum(f["artista"] for f in fs) if len(arts) == 1 else "Vários artistas" if len(arts) > 1 or any(f["et"]["junta"] for f in fs) else p["artista"]
     q = Counter((f["codec"], f["bits"], f["hz"], (0 if f["codec"] in SEM_PERDA else f["kbps"] if not f["vbr"] else round(f["kbps"], -1)), f["vbr"], f["nivel"]) for f in fs)
     ordem = {"hires": 0, "24bits": 1, "cd": 2, "perda": 3}
@@ -438,7 +518,12 @@ class Varredura:
         grupos = agrupar(faixas)
         grupos.sort(key=lambda g: -len(g))
         atuais = {r["id"]: r for r in db.execute("SELECT * FROM albuns")}
-        dono, mudou = {}, []
+        antes_de = defaultdict(list)                            # a ordem antiga de cada album, para levar junto onde cada um parou
+        for f in sorted(faixas, key=lambda f: f["pos"]):
+            if f["album_id"] in atuais:
+                antes_de[f["album_id"]].append(f)
+        foi = {}
+        dono = {}
         for i, g in enumerate(grupos):                          # o album novo herda o id do antigo que tinha mais destas faixas
             for aid, n in Counter(f["album_id"] for f in g if f["album_id"] in atuais).items():
                 if n > dono.get(aid, (0, 0))[1]:
@@ -462,6 +547,8 @@ class Varredura:
                 aid = db.execute("INSERT INTO albuns(nome,artista,ano,genero,duracao,faixas_n,discos,nivel,qualidade,busca,ordem,chegou,capa,capa_src,cores) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'','',?)",
                                  v + (max(f["chegou"] for f in g), json.dumps(cores.do_nome(fi["nome"] + fi["artista"])))).lastrowid
             vivos.add(aid)
+            for f in g:
+                foi[f["id"]] = (aid, g)
             db.executemany("UPDATE faixas SET album_id=?, pos=? WHERE id=? AND (album_id IS NOT ? OR pos IS NOT ?)", [(aid, p, f["id"], aid, p) for p, f in enumerate(g)])
             if capas:
                 db.commit()
@@ -470,12 +557,45 @@ class Varredura:
                 self.estado["feitas"] = i + 1
         sem = [a for a in atuais if a not in vivos]
         db.executemany("UPDATE albuns SET faixas_n=0 WHERE id=?", [(a,) for a in sem])
+        self._levar(db, antes_de, foi, vivos)
         # some de vez so depois de 60 dias fora do lugar: da tempo de religar um disco sem perder onde cada um parou
         velho = agora - 60 * 86400
         # o que alguem favoritou, deu nota, pos em playlist ou ouviu nunca some: se o arquivo voltar, volta tudo junto
         marcado = "(SELECT CAST(alvo AS INTEGER) FROM favoritos WHERE tipo='%s' UNION SELECT CAST(alvo AS INTEGER) FROM notas WHERE tipo='%s')"
         db.execute("DELETE FROM faixas WHERE sumiu>0 AND sumiu<? AND id NOT IN (SELECT faixa_id FROM playlist_faixas) AND id NOT IN " + marcado % ("faixa", "faixa"), (velho,))
         db.execute("DELETE FROM albuns WHERE faixas_n=0 AND id NOT IN (SELECT album_id FROM faixas WHERE album_id IS NOT NULL) AND id NOT IN (SELECT album_id FROM escutas) AND id NOT IN " + marcado % ("album", "album"))
+        db.commit()
+
+    def _levar(self, db, antes_de, foi, vivos):
+        """Album que mudou de faixas ou se juntou a outro: onde cada um parou, favorito e nota vao junto."""
+        for velho, fs in antes_de.items():
+            destinos = {foi[f["id"]][0] for f in fs}
+            novo = velho if velho in vivos else next(iter(destinos)) if len(destinos) == 1 else None
+            if novo is None:
+                continue
+            g = next((foi[f["id"]][1] for f in fs if foi[f["id"]][0] == novo), None)
+            if g is None or (novo == velho and [f["id"] for f in g] == [f["id"] for f in fs]):
+                continue
+            comeca, soma = {}, 0.0
+            for f in g:
+                comeca[f["id"]] = soma
+                soma += f["duracao"]
+            for e in db.execute("SELECT * FROM escutas WHERE album_id=? AND no_lobby=1", (velho,)).fetchall():
+                longe, ate = 0.0, 0.0                           # "longe" era contado na ordem antiga: acha a musica e conta de novo
+                for f in fs:
+                    if e["longe"] > ate and f["id"] in comeca:
+                        longe = max(longe, comeca[f["id"]] + min(f["duracao"], e["longe"] - ate))
+                    ate += f["duracao"]
+                if novo == velho:
+                    db.execute("UPDATE escutas SET longe=? WHERE user_id=? AND album_id=?", (longe, e["user_id"], velho))
+                elif e["faixa_id"] in comeca:
+                    db.execute("INSERT OR IGNORE INTO escutas(user_id,album_id,faixa_id,pos,longe,no_lobby,comecou,mexeu) VALUES(?,?,?,?,?,1,?,?)",
+                               (e["user_id"], novo, e["faixa_id"], e["pos"], longe, e["comecou"], e["mexeu"]))
+            if novo != velho:
+                for t in ("favoritos", "notas"):
+                    db.execute("UPDATE OR IGNORE %s SET alvo=? WHERE tipo='album' AND alvo=?" % t, (str(novo), str(velho)))
+                    db.execute("DELETE FROM %s WHERE tipo='album' AND alvo=?" % t, (str(velho),))
+                db.execute("DELETE FROM escutas WHERE album_id=?", (velho,))
         db.commit()
 
     def _capa(self, db, aid, g, antes, fi):
