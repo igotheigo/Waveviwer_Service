@@ -1,6 +1,8 @@
 /* O motor de som. Dois modos:
    - 'album': Ouvir album. So toca, pausa e volta (ate onde ja ouviu). Nunca avanca. O lugar fica salvo no servidor.
    - 'solta': musica avulsa. Segue o resto do album, da para pular, e nada disso vai para o lobby.
+   - 'lista': as favoritas. Cada musica traz o seu album em faixa.alb; quando muda de musica, sai o aviso 'disco' e quem cuida da tela
+     troca o disco e manda tocar (com a tela apagada, na hora).
    Dois <audio>: enquanto um toca, o outro ja carrega a proxima faixa, para a troca ser quase sem silencio. */
 import { api, aviso, espera, srcCapa } from './nucleo.js';
 
@@ -28,6 +30,7 @@ class Som extends EventTarget {
   get a() { return this.els[this.k]; }
   get b() { return this.els[1 - this.k]; }
   get faixa() { return this.album && this.album.lista[this.i]; }
+  get disco() { return this.faixa && (this.faixa.alb || this.album); }       // o album que esta no prato
   get pos() { return this.pendente ?? this.a.currentTime ?? 0; }             // segundos dentro da faixa
   get noAlbum() { return (this.antes[this.i] || 0) + this.pos; }             // segundos dentro do album
   get teto() { return this.modo === 'album' ? this.longe : this.total; }     // ate onde da para ir
@@ -65,14 +68,15 @@ class Som extends EventTarget {
   /* vai para um segundo do album, sem passar do teto. Devolve onde ficou. */
   irPara(s) {
     s = Math.min(Math.max(0, s), Math.max(0, this.teto - (this.modo === 'album' ? 0 : 0.5))); let i = this.album.lista.length - 1; while (i > 0 && this.antes[i] > s) i--;
-    const pos = Math.min(s - this.antes[i], Math.max(0, this.album.lista[i].duracao - 0.4)), tocava = this.querTocar;
-    if (i !== this.i) { const velho = this.a; this.i = i; this.carregar(pos); if (velho !== this.a) velho.pause(); if (tocava && !this.suspenso) this.tocar(); } else if (this.a.readyState >= 1) { this.pendente = null; this.a.currentTime = pos; } else this.pendente = pos;
+    const pos = Math.min(s - this.antes[i], Math.max(0, this.album.lista[i].duracao - 0.4)), tocava = this.querTocar, era = this.i;
+    if (i !== this.i) { const velho = this.a; this.i = i; this.carregar(pos); if (velho !== this.a) velho.pause(); if (this.modo === 'lista') this.trocarDisco(i > era ? 1 : -1, tocava); else if (tocava && !this.suspenso) this.tocar(); } else if (this.a.readyState >= 1) { this.pendente = null; this.a.currentTime = pos; } else this.pendente = pos;
     this.muda(); this.salvar(); return this.antes[i] + pos;
   }
+  trocarDisco(dir, toca) { if (toca) { this.suspenso = true; this.a.pause(); } this.dispatchEvent(new CustomEvent('disco', { detail: { dir, toca } })); }
   irFaixa(i) { return this.irPara(this.antes[i] + 0.001); }
-  podeFaixa(i) { return this.modo === 'solta' || this.antes[i] <= this.longe + 0.01; }
+  podeFaixa(i) { return this.modo !== 'album' || this.antes[i] <= this.longe + 0.01; }
   anterior() { if (this.pos > 4 || this.i === 0) this.irFaixa(this.i); else this.irFaixa(this.i - 1); }
-  proxima() { if (this.modo !== 'solta') return; if (this.i < this.album.lista.length - 1) this.irFaixa(this.i + 1); }
+  proxima() { if (this.modo === 'album') return; if (this.i < this.album.lista.length - 1) this.irFaixa(this.i + 1); }
 
   andou() {
     if (this.pendente != null) return; const n = this.noAlbum; if (this.modo === 'album' && this.querTocar && n > this.longe) this.longe = Math.min(n, this.antes[this.i] + this.faixa.duracao);
@@ -82,7 +86,7 @@ class Som extends EventTarget {
   }
   acabouFaixa() {
     if (this.modo === 'album') this.longe = Math.max(this.longe, this.antes[this.i] + this.faixa.duracao);
-    if (this.i < this.album.lista.length - 1) { this.i++; this.carregar(0); this.tocar(); this.muda(); this.salvar(); return; }
+    if (this.i < this.album.lista.length - 1) { this.i++; this.carregar(0); if (this.modo === 'lista') this.trocarDisco(1, true); else this.tocar(); this.muda(); this.salvar(); return; }
     this.querTocar = this.tocando = false; const fim = this.album, modo = this.modo;
     if (modo === 'album') this.terminar(); this.muda(); this.dispatchEvent(new CustomEvent('fim', { detail: { album: fim, modo } }));
   }
@@ -113,7 +117,7 @@ class Som extends EventTarget {
     h('seekbackward', (d) => this.irPara(this.noAlbum - (d.seekOffset || 10))); h('seekto', (d) => this.irPara(this.antes[this.i] + Math.min(d.seekTime, this.faixa.duracao - 0.5)));
   }
   metadados() {
-    if (!('mediaSession' in navigator) || !this.faixa) return; const f = this.faixa, a = this.album, solta = this.modo === 'solta';
+    if (!('mediaSession' in navigator) || !this.faixa) return; const f = this.faixa, a = this.disco, solta = this.modo !== 'album';
     this.h('nexttrack', solta ? () => this.proxima() : null); this.h('seekforward', solta ? (d) => this.irPara(this.noAlbum + (d.seekOffset || 10)) : null);
     navigator.mediaSession.metadata = new MediaMetadata({ title: f.nome, artist: f.artista || a.artista, album: a.nome, artwork: a.capa ? [{ src: srcCapa(a), sizes: '420x420', type: 'image/jpeg' }, { src: srcCapa(a, 'g'), sizes: '1200x1200', type: 'image/jpeg' }] : [] });
   }

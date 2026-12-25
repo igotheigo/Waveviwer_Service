@@ -157,6 +157,41 @@ r = put(c, faixa=fs[0]["id"], pos=0, longe=0, recomeca=True).json
 ver("recomecar zera", r["longe"] == 0 and r["indice"] == 0, r)
 r = put(c, faixa=fs[3]["id"], pos=2.5, longe=30).json
 
+# ---- favoritos e notas
+fav = lambda q, t, a, sim=True, **k: q.put("/api/favoritos", json=dict(tipo=t, alvo=a, sim=sim, **k), headers=H)  # noqa: E731
+nota = lambda q, t, a, n: q.put("/api/notas", json={"tipo": t, "alvo": a, "nota": n}, headers=H)  # noqa: E731
+mb = det("Maré Baixa")
+ver("comeca sem favorito e sem nota", mb["favorito"] is False and mb["nota"] == 0 and mb["artista_favorito"] is False and not any(f["favorito"] or f["nota"] for f in mb["lista"]))
+ver("favoritar album, musica e artista", all(r.status_code == 200 for r in (fav(c, "album", mb["id"]), fav(c, "faixa", mb["lista"][1]["id"]), fav(c, "faixa", fs[2]["id"]), fav(c, "artista", "OS INSONES"))))
+fav(c, "album", mb["id"])
+ver("nota com meia estrela", nota(c, "album", mb["id"], 4.5).json == {"nota": 4.5} and nota(c, "faixa", mb["lista"][1]["id"], 0.5).status_code == 200)
+mb = det("Maré Baixa")
+ver("album mostra tudo", mb["favorito"] and mb["nota"] == 4.5 and mb["lista"][1]["favorito"] and mb["lista"][1]["nota"] == 0.5 and not mb["lista"][0]["favorito"], mb["nota"])
+nota(c, "album", mb["id"], 3)
+ver("nota nova substitui a antiga", det("Maré Baixa")["nota"] == 3)
+for ruim in (5.5, -1, 0.3, 4.25, "5", True, None, float("inf")):
+    ver("nota recusada: %r" % (ruim,), nota(c, "album", mb["id"], ruim).status_code == 400)
+ver("alvo que nao existe", fav(c, "album", 9999).status_code == 404 and nota(c, "faixa", 9999, 3).status_code == 404 and fav(c, "artista", "Ninguem").status_code == 404)
+ver("pedido torto", fav(c, "genero", 1).status_code == 400 and fav(c, "album", "1").status_code == 400 and nota(c, "artista", "Os Insones", 3).status_code == 400 and fav(c, "album", mb["id"], sim=None).status_code == 400)
+v = c.get("/api/favoritos").json
+ver("lista: mais nova primeiro", [f["nome"] for f in v["faixas"]] == ["Ondas Curtas", mb["lista"][1]["nome"]] and [a["nome"] for a in v["albuns"]] == ["Maré Baixa"] and v["artistas"][0]["nome"] == "Os Insones" and v["artistas"][0]["albuns"] == 1, v["artistas"])
+f0 = v["faixas"][0]
+ver("sabe o lugar da musica no disco", 0 < f0["de"] < f0["ate"] < 1 and len(v["discos"][str(f0["album"])]["cortes"]) == 5 and abs(f0["de"] - sum(x["duracao"] for x in fs[:2]) / tot) < 0.001, (f0["de"], f0["ate"]))
+outro = ana.get("/api/favoritos").json
+ver("a outra conta nao ve nada disso", outro["albuns"] == outro["faixas"] == outro["artistas"] == [] and det("Maré Baixa", ana)["nota"] == 0 and not det("Maré Baixa", ana)["favorito"] and ana.get("/api/albuns").json["artistas"] == [])
+nota(ana, "album", mb["id"], 1)
+ver("a nota de uma nao muda a da outra", det("Maré Baixa")["nota"] == 3)
+ver("sem entrar nao marca", fav(cli(), "album", mb["id"]).status_code == 401 and nota(cli(), "album", mb["id"], 3).status_code == 401 and cli().get("/api/favoritos").status_code == 401)
+q0 = v["faixas"][1]["quando"]
+fav(c, "faixa", mb["lista"][1]["id"], sim=False)
+ver("tirar dos favoritos", len(c.get("/api/favoritos").json["faixas"]) == 1)
+fav(c, "faixa", mb["lista"][1]["id"], quando=q0)
+ver("desfazer devolve ao mesmo lugar", [f["nome"] for f in c.get("/api/favoritos").json["faixas"]] == ["Ondas Curtas", mb["lista"][1]["nome"]])
+nota(c, "faixa", mb["lista"][1]["id"], 0)
+ver("nota zero tira a nota", det("Maré Baixa")["lista"][1]["nota"] == 0)
+al2 = {a["nome"]: a for a in c.get("/api/albuns").json["albuns"]}
+ver("biblioteca traz nota e favorito", al2["Maré Baixa"]["nota"] == 3 and al2["Maré Baixa"]["favorito"] and not al2["Olaria"]["favorito"] and c.get("/api/albuns").json["artistas"] == ["os insones"])
+
 # ---- mudancas na pasta
 ids = {n: a["id"] for n, a in L.items()}
 e = varre()
@@ -172,6 +207,7 @@ for p in sorted((M / "Vale Sonoro - Céu de Barro").glob("*.flac")):           #
     t.save()
 varre()
 L2 = {a["nome"]: a["id"] for a in c.get("/api/albuns").json["albuns"]}
+ver("favoritos sobrevivem a pasta renomeada", [f["nome"] for f in c.get("/api/favoritos").json["faixas"]] == ["Ondas Curtas", mb["lista"][1]["nome"]])
 ver("etiqueta nova mantem o id do album", L2.get("Céu de Barro (Remaster)") == ids["Céu de Barro"] and "Céu de Barro" not in L2, L2)
 shutil.move(str(M / "Lina Prado"), str(T / "fora"))
 varre()
@@ -179,6 +215,23 @@ ver("album apagado some", ids["Cidade Submersa"] not in {a["id"] for a in c.get(
 shutil.move(str(T / "fora"), str(M / "Lina Prado"))
 varre()
 ver("voltou com o mesmo id", ids["Cidade Submersa"] in {a["id"] for a in c.get("/api/albuns").json["albuns"]})
+# sumiu ha mais de 60 dias: o que tem favorito ou nota fica guardado, o resto sai do banco
+import sqlite3  # noqa: E402
+cid = c.get("/api/albuns/%d" % ids["Cidade Submersa"]).json
+nota(c, "faixa", cid["lista"][0]["id"], 5)
+shutil.move(str(M / "Lina Prado"), str(T / "fora"))
+varre()
+ver("favorito de album que sumiu nao quebra a lista", c.get("/api/favoritos").status_code == 200)
+k = sqlite3.connect(str(T / "data/waveviwer.db"))
+k.execute("UPDATE faixas SET sumiu=? WHERE sumiu>0", (time.time() - 70 * 86400,))
+k.commit()
+varre()
+ver("limpeza guarda so o que tem nota", [r[0] for r in k.execute("SELECT id FROM faixas WHERE sumiu>0")] == [cid["lista"][0]["id"]])
+k.close()
+shutil.move(str(T / "fora"), str(M / "Lina Prado"))
+varre()
+volta = c.get("/api/albuns/%d" % ids["Cidade Submersa"])
+ver("voltou com a nota", volta.status_code == 200 and volta.json["lista"][0]["nota"] == 5 and len(volta.json["lista"]) == 4, volta.json)
 os.rename(M, T / "desmontada")
 M.mkdir()
 e = varre()
@@ -238,7 +291,7 @@ ts = [threading.Thread(target=bate, args=(cli("ana", "outra123") if i % 2 else c
 varre()
 [t.join() for t in ts]
 ver("seis aparelhos gravando durante a varredura", not erros, erros[:3])
-ver("ADM apaga conta e a escuta dela", c.delete("/api/admin/users/2", json={"confirm": "ana"}, headers=H).json["ok"] and ana.get("/api/lobby").status_code == 401)
+ver("ADM apaga conta e tudo dela", c.delete("/api/admin/users/2", json={"confirm": "ana"}, headers=H).json["ok"] and ana.get("/api/lobby").status_code == 401)
 i = c.get("/api/admin/biblioteca").json
 ver("resumo da biblioteca", i["albuns"] == 9 and i["niveis"]["hires"] == 1 and i["faixas"] == 34, {k: i[k] for k in ("albuns", "faixas", "niveis")})
 shutil.rmtree(T)

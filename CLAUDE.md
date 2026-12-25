@@ -4,11 +4,12 @@
 2. **O foco é o álbum inteiro.** No modo Ouvir álbum não existe avançar: nem botão, nem linha do tempo, nem braço, nem tela de bloqueio. Voltar pode, até onde já ouviu. Recurso novo não pode abrir uma brecha nisso.
 3. **A pasta de músicas nunca é alterada.** Entra em `/musica` como só leitura. Etiqueta, capa e nome de arquivo ficam como estão.
 4. **Onde a pessoa parou não se perde:** o id do álbum e da faixa sobrevive a etiqueta nova, pasta renomeada e disco desligado (testes cobrem isso).
-5. **A música entra quando a agulha encosta**, no mesmo quadro. Sem ninguém olhando (tela apagada, tocador fechado), entra na hora.
-6. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria.
-7. **Hi-Res tem dois níveis** (ver README). Não usar o logotipo oficial, que é marca registrada.
-8. Cada pessoa só vê a própria escuta. O ADM cuida das contas e não vê o que os outros ouvem: não criar rota para isso.
-9. O repositório é **público**: nada de música, capa, senha, chave ou banco.
-10. Responder ao Igor em português. Na VM: UM bloco colável, testado, com desfazer (skill `bloco-colavel-vm`). Serviço só pelo Tailscale (100.80.17.50).
-11. Antes de publicar: `python testes/test_servidor.py`, `python testes/test_tela.py`, `python instalacao/tests/test_instalar.py --mutar`. Atualize `DIARIO-DE-TRABALHO.md`.
-12. Arquivo novo em `static/`: incluir na lista `ARQ` do `sw.js`.
+5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa. Mudança no toca-discos vale para os quatro casos.
+6. **A música entra quando a agulha encosta**, no mesmo quadro. Sem ninguém olhando (tela apagada, tocador fechado), entra na hora.
+7. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria.
+8. **Hi-Res tem dois níveis** (ver README). Não usar o logotipo oficial, que é marca registrada.
+9. Cada pessoa só vê a própria escuta, os próprios favoritos e as próprias notas. O ADM cuida das contas e não vê nada disso: não criar rota para isso.
+10. O repositório é **público**: nada de música, capa, senha, chave ou banco.
+11. Responder ao Igor em português. Na VM: UM bloco colável, testado, com desfazer (skill `bloco-colavel-vm`). Serviço só pelo Tailscale (100.80.17.50).
+12. Antes de publicar: `python testes/test_servidor.py`, `python testes/test_tela.py`, `python instalacao/tests/test_instalar.py --mutar`. Atualize `DIARIO-DE-TRABALHO.md`.
+13. Arquivo novo em `static/`: incluir na lista `ARQ` do `sw.js`.

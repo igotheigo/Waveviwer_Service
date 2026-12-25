@@ -21,3 +21,7 @@
 /* deitado, tablet, computador e TV: disco de um lado, controles do outro */
 @media(min-width:900px),(orientation:landscape) and (min-width:560px){#tocador{grid-template:auto minmax(0,1fr)/minmax(0,1.32fr) minmax(17rem,1fr)}.toc-topo{grid-row:1;grid-column:1/3;padding-inline:1.3rem}.toc-palco{grid-row:1/3;grid-column:1;margin:1rem 0}.toc-info{grid-row:2;grid-column:2;align-self:center;margin:0;padding:0 clamp(1.2rem,4vw,4.5rem) 1rem .6rem;max-width:40rem}.toc-nome h2{font-size:clamp(1.5rem,3.4vw,3.2rem)}.toc-topo{pointer-events:none}.toc-topo button{pointer-events:auto}}
 @media(max-height:460px) and (orientation:landscape){.toc-info{padding-bottom:.4rem}.fio{height:2.2rem;margin-top:0}.toc-botoes{margin:0}.redondo.grande{width:3.6rem;height:3.6rem}.toc-pe .bt{min-height:2.4rem}.toc-modo{font-size:.9rem}}
+.toc-cima{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem}.toc-gosto .coracao{width:3.1rem;height:3.1rem;margin-right:-.75rem}.toc-gosto .ic{width:1.85rem;height:1.85rem}
+.avaliar{font-variant-numeric:tabular-nums}.avaliar.sem .ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
+.fim-nota{display:grid;justify-items:center;gap:.2rem;margin-top:.5rem}.fim-nota b{font-weight:650}.fim-nota .nota{position:relative}.fim-nota .estrelas{flex-basis:15.5rem;width:15.5rem;height:3.1rem;margin:0}.fim-nota .estrelas svg{width:2.5rem;height:2.5rem}.fim-nota output{position:absolute;left:calc(100% + .5rem)}
+@media(max-width:430px){.vol{display:none!important}.toc-pe{justify-content:center}}

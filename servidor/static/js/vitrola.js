@@ -30,7 +30,7 @@ export class Vitrola {
     raiz.innerHTML = `<div class="v-palco"><i class="v-chao"></i>${camadas(8, 'v-lado', -7, -0.4)}<i class="v-tampo"></i>
       <span class="v-nome"><i class="v-luz"></i>Waveviwer</span>
       ${camadas(6, 'v-prato', 0.5, Z.prato)}<i class="v-feltro"></i><i class="v-sombra"></i>
-      <div class="v-disco"><i class="v-fio"></i><canvas class="v-face"></canvas><i class="v-brilho"></i></div>
+      ${'<div class="v-disco"><i class="v-fio"></i><canvas class="v-face"></canvas><i class="v-brilho"></i></div>'.repeat(2)}
       ${camadas(6, 'v-pino', Z.disco, Z.disco + 1.5)}
       <div class="v-capa"><img alt="" draggable="false"></div>
       ${camadas(7, 'v-torre', 0.4, Z.pivo - 1.4)}<i class="v-topo"></i>
@@ -38,9 +38,12 @@ export class Vitrola {
       <div class="v-braco v-somb"><b class="v-tubo"></b><b class="v-cabeca"></b></div>
       <div class="v-braco v-real"><b class="v-peso"></b><b class="v-tubo"></b><b class="v-cabeca"></b><b class="v-capsula"></b><button type="button" class="v-pega" aria-label="Braço do toca-discos"></button></div></div>`;
     const q = (s) => raiz.querySelector(s);
-    Object.assign(this, { palco: q('.v-palco'), disco: q('.v-disco'), face: q('.v-face'), brilho: q('.v-brilho'), sombra: q('.v-sombra'), capa: q('.v-capa'), img: q('.v-capa img'), real: q('.v-real'), somb: q('.v-somb'), pega: q('.v-pega') });
+    Object.assign(this, { palco: q('.v-palco'),  sombra: q('.v-sombra'), capa: q('.v-capa'), img: q('.v-capa img'), real: q('.v-real'), somb: q('.v-somb'), pega: q('.v-pega') });
+    // dois discos: o que esta no prato e o que esta saindo na troca rapida (eles se revezam)
+    const [d1, d2] = [...raiz.querySelectorAll('.v-disco')].map((e) => ({ el: e, face: e.querySelector('.v-face'), brilho: e.querySelector('.v-brilho'), dx: new Mola(0) }));
+    this.novo = d1; this.velho = d2; d2.el.style.visibility = 'hidden';
     this.incl = new Mola(visao === 'topo' ? 0 : INCL); this.braco = new Mola(DESCANSO); this.alto = new Mola(0); this.vel = new Mola(0);
-    this.visao = visao;
+    this.visao = visao; this.assenta();
     this.ro = new ResizeObserver(() => this.medir()); this.ro.observe(raiz);
     this.agarrar();
     document.addEventListener('visibilitychange', this.aoVer = () => { if (document.hidden) this.terminaJa(); else this.acorda(); });
@@ -81,6 +84,19 @@ export class Vitrola {
     if (this.fn.aoPousar) this.fn.aoPousar();
     return this.agulha(f, passe);
   }
+  /* musica de outro album logo em seguida: um disco sai por um lado enquanto o outro entra pelo outro (dir 1 = proxima, -1 = anterior).
+     Sao molas: apertar de novo no meio continua de onde os discos estao. */
+  async trocaRapida({ imagem, marcas = [], f = 0, dir = 1, encosta = true }) {
+    if (!this.temDisco || this.t < FIM - 0.04 || reduz()) { if (encosta) return this.por({ imagem, marcas, f }); this.direto({ imagem, marcas, f }); return true; }
+    const passe = ++this.passe; this.chegando = encosta; this.f = f; this.erguer();
+    [this.novo, this.velho] = [this.velho, this.novo]; const sai = this.velho.dx, entra = this.novo.dx;
+    sai.alvo = -dir * 128; sai.w = 2 * Math.PI / 0.62; entra.x = dir * 128; entra.v = sai.v; entra.alvo = 0; entra.w = 2 * Math.PI / 0.62;
+    this.imagem = imagem; this.marcas = marcas; this.img.src = imagem.src; this.pintar(); this.rodar(encosta);
+    this.braco.alvo = angulo(f); this.braco.w = 2 * Math.PI / 0.5; this.acorda();
+    await this.ate(() => passe !== this.passe || Math.abs(entra.x) < 1.5); if (passe !== this.passe) return false;
+    if (this.fn.aoPousar) this.fn.aoPousar();
+    return encosta ? this.agulha(f, passe) : true;
+  }
   /* leva a agulha ate a posicao f do disco (0 = borda, 1 = fim) e encosta */
   async agulha(f = this.f, passe = ++this.passe) {
     this.chegando = true; this.f = f;
@@ -104,15 +120,16 @@ export class Vitrola {
     this.temDisco = false; return true;
   }
   descansar() { this.passe++; this.chegando = false; this.erguer(); this.rodar(false); this.braco.alvo = DESCANSO; this.braco.w = 2 * Math.PI / 0.7; if (reduz()) this.braco.x = DESCANSO; this.acorda(); }
-  esvaziar() { this.passe++; this.chegando = this.tocando = false; this.temDisco = false; this.t = 0; this.ritmo = this.alvoRitmo = 0; this.vel.x = 0; this.rodar(false); this.braco.x = this.braco.alvo = DESCANSO; this.braco.v = 0; this.alto.x = this.alto.alvo = 0; this.esperas = []; this.desenha(); }
+  esvaziar() { this.passe++; this.chegando = this.tocando = false; this.temDisco = false; this.t = 0; this.ritmo = this.alvoRitmo = 0; this.vel.x = 0; this.assenta(); this.rodar(false); this.braco.x = this.braco.alvo = DESCANSO; this.braco.v = 0; this.alto.x = this.alto.alvo = 0; this.esperas = []; this.desenha(); }
+  assenta() { for (const d of [this.novo, this.velho]) { d.dx.x = d.dx.alvo = 0; d.dx.v = 0; } this.velho.dx.x = this.velho.dx.alvo = 999; }
   dormir(sim) { this.dormindo = sim; if (sim) { cancelAnimationFrame(this.raf); this.raf = 0; } else this.acorda(); }      // tela fechada: nao gasta bateria
   lugarDaCapa() { const t = this.t, d = this.temDisco; this.t = 0.45; this.temDisco = true; this.desenha(); const r = this.capa.getBoundingClientRect(); this.t = t; this.temDisco = d; this.desenha(); return r; }
   apressar() { if (this.alvoRitmo) this.alvoRitmo = Math.sign(this.alvoRitmo) * 5; }      // toque na tela durante a troca: vai mais rapido
   get trocando() { return this.t > 0 && this.t < FIM - 0.04 || (this.alvoRitmo > 0 && this.t < FIM - 0.04); }
   seguir(f) { if (this.naMao || !this.tocando) return; this.f = f; this.braco.alvo = angulo(f); this.braco.w = 2 * Math.PI / 0.5; if (reduz()) this.braco.x = this.braco.alvo; }
-  limite(f) { this.max = f; }                                          // ate onde o braco pode ir (modo Ouvir album)
+  limite(f, min = 0) { this.max = f; this.min = min; }                   // entre onde o braco pode andar (modo Ouvir album; lista de favoritas)
   direto({ imagem, marcas = [], f = 0, tocando = false }) {            // sem animacao: abre a tela com o disco ja no prato
-    this.passe++; this.chegando = false; this.imagem = imagem; this.marcas = marcas; this.img.src = imagem.src; this.temDisco = true; this.t = FIM; this.ritmo = this.alvoRitmo = 0; this.f = f;
+    this.passe++; this.chegando = false; this.imagem = imagem; this.marcas = marcas; this.img.src = imagem.src; this.temDisco = true; this.t = FIM; this.ritmo = this.alvoRitmo = 0; this.f = f; this.assenta();
     this.braco.x = this.braco.alvo = angulo(f); this.braco.v = 0; this.alto.x = this.alto.alvo = tocando ? 0 : 1; this.tocando = tocando; this.rodar(tocando); if (tocando) this.vel.x = this.rpm(); this.pintar(); this.acorda();
   }
   destruir() { this.passe++; this.ro.disconnect(); cancelAnimationFrame(this.raf); this.raf = 0; document.removeEventListener('visibilitychange', this.aoVer); }
@@ -135,7 +152,7 @@ export class Vitrola {
       this.ritmo += (this.alvoRitmo - this.ritmo) * (1 - Math.exp(-dt * 14)); this.t += this.ritmo * dt;
       if (this.alvoRitmo > 0 ? this.t >= this.alvoT : this.t <= this.alvoT) { this.t = this.alvoT; this.ritmo = this.alvoRitmo = 0; }
     }
-    const parado = [this.incl, this.braco, this.alto, this.vel].map((m) => m.anda(dt)).every(Boolean);
+    const parado = [this.incl, this.braco, this.alto, this.vel, this.novo.dx, this.velho.dx].map((m) => m.anda(dt)).every(Boolean);
     this.voltas = (this.voltas + this.vel.x * dt) % 360;
     if (this.esperas) { const fica = [], solta = []; for (const e of this.esperas) (e[0]() ? solta : fica).push(e); this.esperas = fica; solta.forEach((e) => e[1]()); }
     return !parado || !!this.alvoRitmo || this.vel.x > 0.01 || (this.esperas || []).length > 0;
@@ -146,19 +163,25 @@ export class Vitrola {
     this.palco.style.transform = `translate(-50%,-50%) translateY(${this.oy.toFixed(2)}px) scale(${esc.toFixed(4)}) rotateX(${T.toFixed(3)}deg)`;
     // ---- capa e disco
     const chega = trecho(t, 0, 0.45), sai = trecho(t, 0.35, 1.05), some = trecho(t, 0.95, 1.42), vai = trecho(t, 1.0, 1.8), desce = trecho(t, 1.7, FIM);
-    const visivel = this.temDisco && (t > 0 || this.alvoRitmo > 0);
-    this.disco.style.visibility = this.sombra.style.visibility = visivel ? 'visible' : 'hidden';
+    const visivel = this.temDisco && (t > 0 || this.alvoRitmo > 0), { el: disco, face, brilho } = this.novo, dx = this.novo.dx.x;
+    disco.style.visibility = this.sombra.style.visibility = visivel ? 'visible' : 'hidden';
+    const fora = this.velho.dx.x, saindo = visivel && Math.abs(fora) < 127; this.velho.el.style.visibility = saindo ? 'visible' : 'hidden';
+    const levanta = (d) => Z.disco + lim(Math.abs(d) / 10) * 3.4;                    // na troca rapida o disco sobe um pouco para passar por cima da borda
+    if (saindo) {
+      this.velho.el.style.transform = `translate3d(${p(C[0] - RD + fora)},${p(C[1] - RD)},${p(levanta(fora))})`; this.velho.el.style.opacity = (1 - trecho(Math.abs(fora), 64, 122)).toFixed(3);
+      this.velho.face.style.transform = `rotate(${this.voltas.toFixed(2)}deg)`; this.velho.brilho.style.transform = `rotate(${mistura(-24, 8, k)}deg)`;
+    }
     if (visivel) {
       const bx = 50, by = mistura(52, 78, k), bz = 42, longe = (1 - chega) * 74;      // onde a capa fica, de frente para quem olha
-      const x = mistura(bx, C[0], vai), y = mistura(by, C[1], vai), z = mistura(mistura(bz, 24, vai), Z.disco, desce), rx = -T * (1 - vai);
+      const x = mistura(bx, C[0], vai) + dx, y = mistura(by, C[1], vai), z = mistura(mistura(bz, 24, vai), levanta(dx), desce), rx = -T * (1 - vai);
       const puxa = sai * 25 * (1 - vai);
-      this.disco.style.transform = `translate3d(${p(x - RD)},${p(y - RD)},${p(z)}) rotateX(${rx.toFixed(3)}deg) translateY(${p(longe - puxa)})`;
-      this.disco.style.opacity = t < 0.45 ? 0 : 1;           // antes disso a capa ainda esta aparecendo
-      this.face.style.transform = `rotate(${this.voltas.toFixed(2)}deg)`;
-      this.brilho.style.transform = `rotate(${mistura(-24, 8, k) + (1 - vai) * 40}deg)`;
+      disco.style.transform = `translate3d(${p(x - RD)},${p(y - RD)},${p(z)}) rotateX(${rx.toFixed(3)}deg) translateY(${p(longe - puxa)})`;
+      disco.style.opacity = t < 0.45 ? 0 : (1 - trecho(Math.abs(dx), 64, 122)).toFixed(3);           // antes disso a capa ainda esta aparecendo
+      face.style.transform = `rotate(${this.voltas.toFixed(2)}deg)`;
+      brilho.style.transform = `rotate(${mistura(-24, 8, k) + (1 - vai) * 40}deg)`;
       const alto = (z - Z.disco) / 24;
       this.sombra.style.transform = `translate3d(${p(C[0] - 46 + alto * 5)},${p(C[1] - 46 + alto * 9)},${p(Z.prato + 0.25)}) scale(${(0.84 + alto * 0.12).toFixed(3)})`;
-      this.sombra.style.opacity = (vai * mistura(0.75, 0.3, lim(alto))).toFixed(3);
+      this.sombra.style.opacity = (vai * mistura(0.75, 0.3, lim(alto)) * (1 - lim(Math.abs(dx) / 40))).toFixed(3);
       const mostra = some < 1; this.capa.style.visibility = mostra ? 'visible' : 'hidden';
       if (mostra) {
         this.capa.style.transform = `translate3d(${p(bx - 38)},${p(by - 38)},${p(bz)}) rotateX(${(-T).toFixed(3)}deg) translate3d(0,${p(longe + sai * 20 + some * 60)},${p(0.8)}) scale(${(1 - some * 0.06).toFixed(4)})`;
@@ -170,7 +193,7 @@ export class Vitrola {
     const inc = Math.asin((chao - Z.pivo) / L) / GRAU + h * 4.6;
     const base = `translate3d(${p(P[0] - 5)},${p(P[1])},`;
     this.real.style.transform = `${base}${p(Z.pivo)}) rotateZ(${a.toFixed(3)}deg) rotateX(${inc.toFixed(3)}deg)`;
-    this.somb.style.transform = `translate3d(${p(P[0] - 5 + 1.4 + h * 1.5)},${p(P[1] + 1.6 + h * 2)},${p(noDisco > 0.5 && visivel && desce > 0.98 ? Z.disco + 0.15 : Z.prato + 0.15)}) rotateZ(${a.toFixed(3)}deg)`;
+    this.somb.style.transform = `translate3d(${p(P[0] - 5 + 1.4 + h * 1.5)},${p(P[1] + 1.6 + h * 2)},${p(noDisco > 0.5 && visivel && desce > 0.98 && Math.abs(dx) < 20 ? Z.disco + 0.15 : Z.prato + 0.15)}) rotateZ(${a.toFixed(3)}deg)`;
     this.somb.style.opacity = (0.34 - h * 0.14).toFixed(3);
   }
 
@@ -187,14 +210,14 @@ export class Vitrola {
       b.setPointerCapture(e.pointerId); this.queria = this.tocando || this.chegando; this.passe++; this.chegando = false; const ang = (q) => { const [x, y] = this.noTampo(q.clientX, q.clientY, 7); return Math.atan2(P[0] - x, y - P[1]) / GRAU; };
       const desvio = ang(e) - this.braco.x; this.naMao = true; this.erguer(); if (this.fn.aoPegar) this.fn.aoPegar(); let andou = false; const era = this.f;
       const mover = (q) => {
-        let a = ang(q) - desvio; const teto = angulo(this.max); andou ||= Math.abs(a - this.braco.x) > 0.4;
-        if (a > teto) a = teto + elastico(a - teto, 14); if (a < DESCANSO) a = DESCANSO + elastico(a - DESCANSO, 10);
-        this.braco.x = this.braco.alvo = a; this.braco.v = 0; this.acorda(); if (andou && this.fn.aoArrastar) this.fn.aoArrastar(a < angulo(0) - 4 ? null : lim(fracao(a), 0, this.max));
+        let a = ang(q) - desvio; const teto = angulo(this.max), piso = this.min ? angulo(this.min) : 0; andou ||= Math.abs(a - this.braco.x) > 0.4;
+        if (a > teto) a = teto + elastico(a - teto, 14); if (piso && a < piso && a > angulo(0) - 4) a = piso + elastico(a - piso, 5); if (a < DESCANSO) a = DESCANSO + elastico(a - DESCANSO, 10);
+        this.braco.x = this.braco.alvo = a; this.braco.v = 0; this.acorda(); if (andou && this.fn.aoArrastar) this.fn.aoArrastar(a < angulo(0) - 4 ? null : lim(fracao(a), this.min || 0, this.max));
       };
       const largar = (cancelou) => {
         b.onpointermove = b.onpointerup = b.onpointercancel = null; this.naMao = false; const a = this.braco.x, fora = a < angulo(0) - 4;
         if (fora) { this.braco.alvo = DESCANSO; this.rodar(false); this.alto.alvo = 0; }
-        if (this.fn.aoSoltar) this.fn.aoSoltar(cancelou === true || !andou ? era : fora ? null : lim(fracao(a), 0, this.max), !andou); this.acorda();
+        if (this.fn.aoSoltar) this.fn.aoSoltar(cancelou === true || !andou ? era : fora ? null : lim(fracao(a), this.min || 0, this.max), !andou); this.acorda();
       };
       b.onpointermove = mover; b.onpointerup = largar; b.onpointercancel = () => largar(true);
     });
@@ -203,7 +226,7 @@ export class Vitrola {
   /* ---------- a face do disco: uma imagem so, pintada uma vez, com um vao liso entre uma faixa e outra ---------- */
   pintar() {
     if (!this.imagem || !this.u) return;
-    const px = this.px = this.pxFace(), cv = this.face, g = cv.getContext('2d'); cv.width = cv.height = px;
+    const px = this.px = this.pxFace(), cv = this.novo.face, g = cv.getContext('2d'); cv.width = cv.height = px;
     const m = px / 2, e = m / RD, volta = (r) => { g.beginPath(); g.arc(m, m, r * e, 0, 7); };
     const cobre = (r) => { const i = this.imagem, w = i.naturalWidth || 1, h = i.naturalHeight || 1, k = Math.max(2 * r * e / w, 2 * r * e / h); g.save(); volta(r); g.clip(); g.drawImage(i, m - w * k / 2, m - h * k / 2, w * k, h * k); g.restore(); };
     const preto = this.estilo === 'preto', risco = (r, larg, cor) => { g.strokeStyle = cor; g.lineWidth = larg * e; volta(r); g.stroke(); };
@@ -215,6 +238,6 @@ export class Vitrola {
     else { risco(DENTRO - 1.7, 0.12, 'rgba(255,255,255,.28)'); }
     risco(RD - 0.35, 0.7, preto ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.22)'); risco(RD - 0.8, 0.12, 'rgba(255,255,255,.22)');
     g.globalCompositeOperation = 'destination-out'; volta(0.95); g.fill(); g.globalCompositeOperation = 'source-over'; risco(1.15, 0.3, 'rgba(0,0,0,.35)');
-    this.brilho.classList.toggle('no-preto', preto);
+    this.novo.brilho.classList.toggle('no-preto', preto);
   }
 }

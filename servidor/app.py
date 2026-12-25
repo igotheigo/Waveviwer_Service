@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS escutas(
   user_id INTEGER NOT NULL, album_id INTEGER NOT NULL, faixa_id INTEGER NOT NULL, pos REAL NOT NULL DEFAULT 0, longe REAL NOT NULL DEFAULT 0,
   no_lobby INTEGER NOT NULL DEFAULT 1, vezes INTEGER NOT NULL DEFAULT 0, comecou REAL NOT NULL, mexeu REAL NOT NULL, terminou REAL NOT NULL DEFAULT 0,
   PRIMARY KEY(user_id, album_id));
+-- favorito e nota sao de cada pessoa. alvo = id do album ou da faixa; para artista, o nome sem acento (o mesmo de albuns.ordem)
+CREATE TABLE IF NOT EXISTS favoritos(user_id INTEGER NOT NULL, tipo TEXT NOT NULL, alvo TEXT NOT NULL, quando REAL NOT NULL, PRIMARY KEY(user_id, tipo, alvo));
+-- nota em meias estrelas: 1 = meia, 10 = cinco
+CREATE TABLE IF NOT EXISTS notas(user_id INTEGER NOT NULL, tipo TEXT NOT NULL, alvo TEXT NOT NULL, nota INTEGER NOT NULL, quando REAL NOT NULL, PRIMARY KEY(user_id, tipo, alvo));
 CREATE TABLE IF NOT EXISTS ouvidos(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, album_id INTEGER NOT NULL, comecou REAL NOT NULL, quando REAL NOT NULL);
 """
 
@@ -330,7 +334,7 @@ def create_app(config=None):
             abort(400, "Você não pode apagar a sua própria conta.")
         if corpo().get("confirm") != u["username"]:
             abort(400, "Digite o nome do usuário para confirmar.")
-        for t in ("escutas", "ouvidos"):
+        for t in ("escutas", "ouvidos", "favoritos", "notas"):
             db().execute("DELETE FROM %s WHERE user_id=?" % t, (uid,))
         db().execute("DELETE FROM users WHERE id=?", (uid,))
         db().commit()
@@ -388,11 +392,18 @@ def create_app(config=None):
         nunca = [cartao(a) for a in b.execute("SELECT %s FROM albuns a WHERE a.faixas_n>2 AND a.id NOT IN (SELECT album_id FROM escutas WHERE user_id=?) ORDER BY RANDOM() LIMIT 1" % CARTAO, (u["id"],))]
         return jsonify({"ouvindo": ouvindo, "novos": novos, "ouvidos": ouvidos, "sugestao": nunca[0] if nunca else None, "lendo": varredura.estado["rodando"], "aviso": varredura.estado["erro"]})
 
+    def gosto(uid, tipo):
+        """O que a pessoa marcou de um tipo: conjunto de favoritos e notas em estrelas."""
+        favs = {x["alvo"] for x in db().execute("SELECT alvo FROM favoritos WHERE user_id=? AND tipo=?", (uid, tipo))}
+        return favs, {x["alvo"]: x["nota"] / 2 for x in db().execute("SELECT alvo, nota FROM notas WHERE user_id=? AND tipo=?", (uid, tipo))}
+
     @app.get("/api/albuns")
     def albuns():
-        preciso()
-        return jsonify({"albuns": [dict(cartao(a), chegou=a["chegou"], busca=a["busca"], ordem=a["ordem"]) for a in
-                                   db().execute("SELECT %s, a.chegou, a.busca, a.ordem FROM albuns a WHERE a.faixas_n>0 ORDER BY a.ordem, a.ano, a.busca" % CARTAO)]})
+        u = preciso()
+        favs, notas = gosto(u["id"], "album")
+        return jsonify({"albuns": [dict(cartao(a), chegou=a["chegou"], busca=a["busca"], ordem=a["ordem"], favorito=str(a["id"]) in favs, nota=notas.get(str(a["id"]), 0)) for a in
+                                   db().execute("SELECT %s, a.chegou, a.busca, a.ordem FROM albuns a WHERE a.faixas_n>0 ORDER BY a.ordem, a.ano, a.busca" % CARTAO)],
+                        "artistas": sorted(gosto(u["id"], "artista")[0])})
 
     def faixa_json(f):
         return {"id": f["id"], "nome": f["nome"], "artista": f["artista"], "disco": f["disco"], "n": f["n"], "duracao": f["duracao"], "codec": f["codec"], "bits": f["bits"], "hz": f["hz"], "kbps": f["kbps"], "vbr": bool(f["vbr"]), "nivel": f["nivel"]}
@@ -403,8 +414,10 @@ def create_app(config=None):
         a = db().execute("SELECT * FROM albuns WHERE id=? AND faixas_n>0", (aid,)).fetchone()
         if a is None:
             abort(404, "Não achei esse álbum.")
-        fs = [faixa_json(f) for f in db().execute("SELECT * FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (aid,))]
-        return jsonify(dict(cartao(a), genero=a["genero"], discos=a["discos"], qualidade=json.loads(a["qualidade"]), lista=fs, escuta=onde_parou(u["id"], aid)))
+        (fa, na), (ff, nf) = gosto(u["id"], "album"), gosto(u["id"], "faixa")
+        fs = [dict(faixa_json(f), favorito=str(f["id"]) in ff, nota=nf.get(str(f["id"]), 0)) for f in db().execute("SELECT * FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (aid,))]
+        return jsonify(dict(cartao(a), genero=a["genero"], discos=a["discos"], qualidade=json.loads(a["qualidade"]), lista=fs, escuta=onde_parou(u["id"], aid),
+                            favorito=str(aid) in fa, nota=na.get(str(aid), 0), ordem=a["ordem"], artista_favorito=a["ordem"] in gosto(u["id"], "artista")[0]))
 
     @app.get("/api/busca")
     def busca():
@@ -416,6 +429,79 @@ def create_app(config=None):
         ls = ["%" + re.sub(r"([%_\\])", r"\\\1", p) + "%" for p in ps]
         r = db().execute("SELECT f.id, f.nome, f.artista, f.duracao, f.album_id, a.nome album, a.capa, a.cores FROM faixas f JOIN albuns a ON a.id=f.album_id WHERE f.sumiu=0 AND a.faixas_n>0 AND " + onde + " ORDER BY f.busca LIMIT 50", ls)
         return jsonify({"faixas": [dict(x, cores=json.loads(x["cores"])) for x in r]})
+
+    # ---------------- favoritos e notas: so a propria pessoa ve
+    def alvo_ok(tipo, alvo):
+        """Confere que o alvo existe. Devolve como fica gravado."""
+        if tipo == "artista":
+            chave = sem_acento(alvo[:300]) if isinstance(alvo, str) else ""
+            r = chave and db().execute("SELECT 1 FROM albuns WHERE ordem=? LIMIT 1", (chave,)).fetchone()
+        elif tipo in ("album", "faixa"):
+            if isinstance(alvo, bool) or not isinstance(alvo, int):
+                abort(400, "Pedido inválido.")
+            chave = str(alvo)
+            r = db().execute("SELECT 1 FROM albuns WHERE id=?" if tipo == "album" else "SELECT 1 FROM faixas WHERE id=?", (alvo,)).fetchone()
+        else:
+            abort(400, "Pedido inválido.")
+        if not r:
+            abort(404, "Não achei isso na biblioteca.")
+        return chave
+
+    @app.put("/api/favoritos")
+    def favoritar():
+        u, j = preciso(), corpo()
+        alvo, sim = alvo_ok(j.get("tipo"), j.get("alvo")), j.get("sim")
+        if sim is True:                                        # "quando" pode voltar igual ao que era: desfazer devolve ao mesmo lugar da lista
+            q = j.get("quando")
+            q = q if isinstance(q, (int, float)) and not isinstance(q, bool) and 0 < q <= time.time() else time.time()
+            db().execute("INSERT INTO favoritos(user_id,tipo,alvo,quando) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", (u["id"], j["tipo"], alvo, q))
+        elif sim is False:
+            db().execute("DELETE FROM favoritos WHERE user_id=? AND tipo=? AND alvo=?", (u["id"], j["tipo"], alvo))
+        else:
+            abort(400, "Pedido inválido.")
+        db().commit()
+        return jsonify({"favorito": sim})
+
+    @app.put("/api/notas")
+    def dar_nota():
+        u, j = preciso(), corpo()
+        if j.get("tipo") not in ("album", "faixa"):
+            abort(400, "Pedido inválido.")
+        alvo, n = alvo_ok(j["tipo"], j.get("alvo")), j.get("nota")
+        if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 5 or n * 2 != int(n * 2):
+            abort(400, "A nota vai de meia a 5 estrelas.")
+        if n:
+            db().execute("INSERT INTO notas(user_id,tipo,alvo,nota,quando) VALUES(?,?,?,?,?) ON CONFLICT(user_id,tipo,alvo) DO UPDATE SET nota=excluded.nota, quando=excluded.quando",
+                         (u["id"], j["tipo"], alvo, int(n * 2), time.time()))
+        else:
+            db().execute("DELETE FROM notas WHERE user_id=? AND tipo=? AND alvo=?", (u["id"], j["tipo"], alvo))
+        db().commit()
+        return jsonify({"nota": n})
+
+    @app.get("/api/favoritos")
+    def favoritos():
+        u, b = preciso(), db()
+        uid = u["id"]
+        na, nf = gosto(uid, "album")[1], gosto(uid, "faixa")[1]
+        als = [dict(cartao(a), quando=a["quando"], nota=na.get(str(a["id"]), 0)) for a in
+               b.execute("SELECT %s, v.quando FROM favoritos v JOIN albuns a ON a.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='album' AND a.faixas_n>0 ORDER BY v.quando DESC" % CARTAO, (uid,))]
+        linhas = b.execute("SELECT f.*, v.quando FROM favoritos v JOIN faixas f ON f.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='faixa' AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.quando DESC LIMIT 3000", (uid,)).fetchall()
+        discos, cortes = {}, {}
+        for i in {f["album_id"] for f in linhas}:              # onde cada musica fica no disco dela: o toca-discos poe o braco no lugar certo
+            a = b.execute("SELECT %s FROM albuns a WHERE a.id=?" % CARTAO, (i,)).fetchone()
+            soma, lugar, total = 0.0, {}, max(a["duracao"], 0.001)
+            for x in b.execute("SELECT id, duracao FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (i,)):
+                lugar[x["id"]] = (round(soma / total, 5), round(min(1, (soma + x["duracao"]) / total), 5))
+                soma += x["duracao"]
+            discos[i] = dict(cartao(a), cortes=sorted(q[0] for q in lugar.values())[1:])
+            cortes[i] = lugar
+        fxs = [dict(faixa_json(f), quando=f["quando"], favorito=True, nota=nf.get(str(f["id"]), 0), album=f["album_id"], de=cortes[f["album_id"]][f["id"]][0], ate=cortes[f["album_id"]][f["id"]][1]) for f in linhas]
+        arts = []
+        for v in b.execute("SELECT alvo, quando FROM favoritos WHERE user_id=? AND tipo='artista' ORDER BY quando DESC", (uid,)).fetchall():
+            m = b.execute("SELECT %s FROM albuns a WHERE a.ordem=? AND a.faixas_n>0 ORDER BY a.capa='' , a.ano DESC, a.id" % CARTAO, (v["alvo"],)).fetchall()
+            if m:
+                arts.append({"nome": m[0]["artista"], "chave": v["alvo"], "quando": v["quando"], "albuns": len(m), "disco": cartao(m[0])})
+        return jsonify({"albuns": als, "faixas": fxs, "discos": discos, "artistas": arts})
 
     @app.get("/capas/<nome>")
     def capa(nome):

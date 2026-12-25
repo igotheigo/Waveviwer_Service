@@ -6,11 +6,16 @@ Quem retomar: leia `CLAUDE.md`, `ESTRUTURA.md` e este diário.
 Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir álbuns inteiros. Como num app de filmes, os álbuns em andamento ficam numa seção bem clara. Também toca música avulsa.
 
 ### Checklist primário
-- [x] Animação do disco sendo colocado no toca-discos, com visão de cima e a 45 graus (as duas no app; **falta o Igor escolher a preferida**)
+- [x] Animação do disco sendo colocado no toca-discos, com visão de cima e a 45 graus (as duas ficam, à escolha do usuário)
 - [x] Visual segue o `APPLE.md`
 - [x] Música avulsa só toca; Ouvir álbum não avança e guarda onde parou no lobby
 - [x] Qualidade bem clara no álbum (formato, bits, kHz, kbps) e aviso de Hi-Res
 - [x] Usuários com ADM
+
+### Secundários
+- [x] Favoritos e notas (versão 2)
+- [ ] Playlists e fila
+- [ ] Letra das músicas
 
 ### Decisões dele
 1. Ouvir álbum: voltar pode, avançar não.
@@ -20,7 +25,17 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 5. Depois do primário: playlists e fila, letra das músicas, favoritos e nota do álbum. (Mandar para o Mídias ficou de fora.)
 6. Código no repositório público `Waveviwer_Service`.
 
+7. (25/12) As duas visões e os dois discos são definitivos: quem usa escolhe.
+8. Favorito: álbum, música e artista. Aba própria embaixo. Artista favorito só aparece na aba, sem aviso nem sugestão.
+9. Nota: 5 estrelas com meia, para álbum e música. Pergunta no fim do álbum e muda quando quiser. Média das músicas ao lado. Nota nova substitui a antiga. Sem comentário. Só a própria pessoa vê.
+10. Músicas favoritas: botões "Tocar" (da favoritada mais nova para a mais antiga) e "Embaralhar". O disco troca rápido, em cerca de 1 segundo.
+
 ## Escolhas do Claude (fáceis de mudar)
+- Tocar numa música dentro de Favoritos segue a lista de favoritas a partir dela, não o álbum.
+- Nas favoritas, o braço vai para o trecho que a música ocupa no disco de verdade e só anda dentro dele.
+- Tocar na mesma nota tira a nota (com Desfazer). Dá para deslizar o dedo nas estrelas.
+- Tirar o coração dentro da lista não some com a linha na hora: dá para pôr de volta no mesmo lugar.
+- O que tem favorito ou nota nunca é apagado do banco, mesmo que o arquivo suma da pasta por meses.
 - Servidor próprio lendo `/root/media/music`; não depende do Navidrome e não mexe nele.
 - Começa em 45 graus, disco com a capa inteira, giro calmo (64 graus por segundo; o real é 200).
 - O braço mostra o andamento do álbum inteiro; a linha embaixo, o da música.
@@ -34,4 +49,9 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Achados nos testes: `pause` do navegador chega atrasado (não dá para confundir com fone desligado); aviso atrasado de "onde parou" não pode trazer de volta um álbum que acabou de terminar; com a tela apagada o relógio de animação para, então a troca do disco termina de uma vez.
 - NÃO verificado em aparelho real: Moto G56, Hermit, tela apagada por muito tempo, Mi Box, fluidez do 3D no celular, `docker build` e a biblioteca de verdade do Igor.
 - Limite conhecido: entre uma faixa e outra pode haver um silêncio de poucos centésimos (o navegador não emenda de verdade).
-- PRÓXIMO: Igor instalar, testar e escolher a visão. Depois os secundários.
+
+### 25/12/2026 - versão 2: favoritos e notas
+- Aba Favoritos, corações, estrelas, nota no fim do álbum, média, ordem "Pela sua nota", modo `lista` e troca rápida de disco.
+- Achado nos testes: na folha da música as estrelas apareciam, mas a área de toque tinha largura zero (porcentagem dentro de caixa que se ajusta ao conteúdo).
+- NÃO verificado em aparelho real: o mesmo da versão 1, mais a troca rápida no Moto G56.
+- PRÓXIMO: Igor instalar ou atualizar pelo mesmo bloco. Depois playlists e fila (o modo `lista` já serve de base) e letra.
