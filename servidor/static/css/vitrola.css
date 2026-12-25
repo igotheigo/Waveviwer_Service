@@ -1,0 +1,39 @@
+/* Toca-discos. Luz sempre de cima e da esquerda. A cor do corpo vem do album: --corpo (tampo) e --corpo2 (lados). */
+.vitrola{position:relative;width:100%;height:100%;perspective-origin:50% 50%;contain:layout size;touch-action:pan-y}
+.v-palco{position:absolute;left:50%;top:50%;width:calc(var(--u)*100);height:calc(var(--u)*100);transform-style:preserve-3d;will-change:transform}
+.v-palco>*{position:absolute}.v-palco i,.v-palco b{display:block;pointer-events:none}
+.v-chao{--s:color-mix(in srgb,var(--corpo2) 34%,#000);inset:calc(var(--u)*-22);background:radial-gradient(closest-side,color-mix(in srgb,var(--s) 46%,transparent) 56%,color-mix(in srgb,var(--s) 15%,transparent) 78%,transparent);transform:translate3d(0,calc(var(--u)*6),calc(var(--u)*-7.4))}
+.v-lado,.v-tampo{inset:0;border-radius:calc(var(--u)*7)}
+.v-lado{background:color-mix(in oklab,var(--corpo2),#000 calc((1 - var(--k))*34%))}
+.v-tampo{background:linear-gradient(150deg,color-mix(in oklab,var(--corpo),#fff 13%),var(--corpo) 42%,color-mix(in oklab,var(--corpo),#000 9%));box-shadow:inset 0 0 0 calc(var(--u)*.22) color-mix(in oklab,var(--corpo),#fff 26%),inset 0 calc(var(--u)*.5) calc(var(--u)*.7) rgb(255 255 255/.18)}
+.v-nome{left:calc(var(--u)*78.5);top:calc(var(--u)*90.6);font-size:calc(var(--u)*2.9);line-height:1;font-weight:600;letter-spacing:.01em;color:color-mix(in oklab,var(--corpo),var(--na-corpo) 68%);transform:translateZ(calc(var(--u)*.1))}
+.v-luz{position:absolute;left:calc(var(--u)*-3.4);top:calc(var(--u)*.75);width:calc(var(--u)*1.4);height:calc(var(--u)*1.4);border-radius:50%;background:rgb(0 0 0/.4);transition:background-color .3s,box-shadow .3s}
+.v-ligada .v-luz{background:#fff2cf;box-shadow:0 0 calc(var(--u)*2.4) calc(var(--u)*.5) #ffe09aa8}
+.v-prato,.v-feltro{left:calc(var(--u)*6);top:calc(var(--u)*15);width:calc(var(--u)*76);height:calc(var(--u)*76);border-radius:50%}
+.v-prato{background:linear-gradient(90deg,#5d5d62,#e9e9ec 18%,#8f8f96 34%,#f7f7f8 50%,#85858b 68%,#d9d9dd 84%,#55555a);box-shadow:0 0 0 calc(var(--u)*.1) rgb(0 0 0/.16)}
+.v-feltro{transform:translateZ(calc(var(--u)*3.62));background:radial-gradient(closest-side,#2c2b2e 0 93%,#0000 93.4%),conic-gradient(from 20deg,#c4c4c9,#fafafa 12%,#aeaeb4 24%,#efeff1 38%,#a5a5ab 52%,#fafafa 64%,#b4b4ba 78%,#ededf0 90%,#c4c4c9)}
+.v-sombra{width:calc(var(--u)*92);height:calc(var(--u)*92);background:radial-gradient(closest-side,rgb(0 0 0/.75) 72%,rgb(0 0 0/.3) 87%,transparent)}
+.v-disco{width:calc(var(--u)*72.8);height:calc(var(--u)*72.8);transform-style:preserve-3d;will-change:transform}
+.v-disco>*{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.v-fio{background:#0c0b0d;transform:translateZ(calc(var(--u)*-.45))}.v-face{will-change:transform;backface-visibility:hidden}
+/* o reflexo fica parado enquanto o disco gira: e isso que faz parecer vinil */
+.v-brilho{transform:translateZ(calc(var(--u)*.05));background:conic-gradient(from 300deg,transparent 0 3%,rgb(255 255 255/.2) 8%,rgb(255 255 255/.07) 12%,transparent 18% 49%,rgb(255 255 255/.03) 53%,rgb(255 255 255/.15) 58%,rgb(255 255 255/.04) 63%,transparent 69%);-webkit-mask:radial-gradient(closest-side,transparent 3%,#000 3.4% 99%,transparent);mask:radial-gradient(closest-side,transparent 3%,#000 3.4% 99%,transparent)}
+.v-brilho.no-preto{background:conic-gradient(from 300deg,transparent 0 1%,rgb(255 255 255/.12) 5%,rgb(255 255 255/.34) 8.5%,rgb(255 255 255/.1) 12%,transparent 18% 48%,rgb(255 255 255/.08) 53%,rgb(255 255 255/.27) 58%,rgb(255 255 255/.07) 62%,transparent 69%);-webkit-mask:radial-gradient(closest-side,transparent 35%,#000 35.6% 99%,transparent);mask:radial-gradient(closest-side,transparent 35%,#000 35.6% 99%,transparent)}
+.v-pino{left:calc(var(--u)*43.15);top:calc(var(--u)*52.15);width:calc(var(--u)*1.7);height:calc(var(--u)*1.7);border-radius:50%;background:linear-gradient(90deg,#8d8d94,#f4f4f6 40%,#7d7d84)}
+.v-capa{width:calc(var(--u)*76);height:calc(var(--u)*76);will-change:transform,opacity;border-radius:calc(var(--u)*1);box-shadow:0 calc(var(--u)*3) calc(var(--u)*9) rgb(0 0 0/.42)}
+.v-capa img{width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit}.v-capa::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(255 255 255/.14),inset 0 calc(var(--u)*-.8) calc(var(--u)*.8) rgb(0 0 0/.16)}
+.v-torre,.v-topo{left:calc(var(--u)*82.8);top:calc(var(--u)*10.3);width:calc(var(--u)*13.4);height:calc(var(--u)*13.4);border-radius:50%}
+.v-torre{background:linear-gradient(90deg,color-mix(in oklab,var(--corpo2),#000 26%),color-mix(in oklab,var(--corpo2),#fff 20%) 32%,var(--corpo2) 60%,color-mix(in oklab,var(--corpo2),#000 32%));scale:calc(1 - var(--k)*.08)}
+.v-topo{transform:translateZ(calc(var(--u)*10.2)) scale(.92);background:radial-gradient(closest-side,#dcdce0 0 34%,#8e8e95 36% 42%,transparent 43%),linear-gradient(150deg,color-mix(in oklab,var(--corpo),#fff 16%),var(--corpo2));box-shadow:inset 0 0 0 calc(var(--u)*.2) rgb(255 255 255/.22)}
+.v-apoio{left:calc(var(--u)*86.6);top:calc(var(--u)*58);width:calc(var(--u)*5);height:calc(var(--u)*2.2);border-radius:calc(var(--u)*.9);background:color-mix(in oklab,var(--corpo2),#000 24%);transform:translateZ(calc(var(--u)*2.4));box-shadow:0 calc(var(--u)*1) calc(var(--u)*1.2) rgb(0 0 0/.25)}
+.v-braco{width:calc(var(--u)*10);height:calc(var(--u)*58);transform-origin:50% 0;transform-style:preserve-3d;will-change:transform;pointer-events:none}
+.v-braco b{position:absolute;left:50%}
+.v-tubo{top:calc(var(--u)*-9);width:calc(var(--u)*1.5);height:calc(var(--u)*58);margin-left:calc(var(--u)*-.75);border-radius:calc(var(--u)*.75);background:linear-gradient(90deg,#8b8b92,#fff 38%,#c9c9cf 60%,#77777e)}
+.v-peso{top:calc(var(--u)*-12.5);width:calc(var(--u)*6.4);height:calc(var(--u)*7);margin-left:calc(var(--u)*-3.2);border-radius:calc(var(--u)*1.2);background:linear-gradient(90deg,#4b4b50,#c8c8ce 32%,#8a8a91 60%,#3f3f44);transform:translateZ(calc(var(--u)*.6))}
+.v-cabeca{top:calc(var(--u)*47.5);width:calc(var(--u)*4.4);height:calc(var(--u)*9.6);margin-left:calc(var(--u)*-2.2);border-radius:calc(var(--u)*.7) calc(var(--u)*.7) calc(var(--u)*1.1) calc(var(--u)*1.1);background:linear-gradient(90deg,#1d1d20,#4a4a50 45%,#232327);transform:translateZ(calc(var(--u)*.4)) rotate(18deg);transform-origin:50% 0;box-shadow:inset 0 0 0 calc(var(--u)*.12) rgb(255 255 255/.14)}
+/* capsula pendurada na cabeca: na visao deitada da para ver a frente dela chegando ao disco */
+.v-capsula{top:calc(var(--u)*56.2);width:calc(var(--u)*3.2);height:calc(var(--u)*2.5);margin-left:calc(var(--u)*-4.3);background:var(--ponta,#f4f1ea);transform-origin:50% 0;transform:translateZ(calc(var(--u)*.3)) rotate(18deg) rotateX(-90deg);border-radius:0 0 calc(var(--u)*.5) calc(var(--u)*.5)}
+.v-somb b{background:#000!important;box-shadow:none!important;border-radius:calc(var(--u)*1)}.v-somb .v-tubo{top:0;height:calc(var(--u)*49);opacity:.8}
+.v-pega{position:absolute;left:50%;top:calc(var(--u)*39);width:calc(var(--u)*18);height:calc(var(--u)*24);margin-left:calc(var(--u)*-11);padding:0;border:0;background:none;pointer-events:auto;cursor:grab;touch-action:none;transform:translateZ(calc(var(--u)*1));border-radius:calc(var(--u)*4)}
+.v-pega:active{cursor:grabbing}.v-pega:focus-visible{outline:2px solid #fff}
+.v-surge .v-disco{animation:v-surge .3s ease}@keyframes v-surge{from{opacity:0}}

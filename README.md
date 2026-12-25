@@ -1,0 +1,21 @@
+# Waveviwer
+
+Serviço de música feito para ouvir **álbuns inteiros**, com um toca-discos na tela. Lê a pasta de músicas da VM (só leitura) e lembra onde cada pessoa parou em cada álbum.
+
+- **Ouvindo:** a primeira tela mostra, bem grande, o álbum em andamento e onde você parou. Os outros começados vêm logo abaixo.
+- **Ouvir álbum:** do começo ao fim. Dá para pausar e voltar, nunca avançar. Parou, fica guardado.
+- **Música solta:** tocar numa faixa toca só ela e segue o resto do álbum, com botão de pular. Não entra em Ouvindo.
+- **Toca-discos:** o disco sai da capa, deita no prato e a música entra quando a agulha encosta. Visão a 45 graus ou de cima, disco com a capa inteira ou vinil preto. O braço marca o andamento do álbum e pode ser arrastado.
+- **Qualidade à vista:** formato (FLAC, MP3, M4A...), bits, kHz ou kbps, e aviso de Hi-Res.
+
+| Selo | Regra |
+|---|---|
+| **Hi-Res** | Sem perda, 24 bits **e** 96 kHz ou mais (padrão da Japan Audio Society), em todas as faixas |
+| **24 bits** | Sem perda, acima do CD, mas sem chegar ao Hi-Res (24/44,1, 24/48, 24/88,2) |
+| sem selo | Qualidade de CD ou arquivo comprimido; a página do álbum diz qual |
+
+O selo descreve o **arquivo**. O navegador e o aparelho podem converter o som antes de sair na caixa ou no fone.
+
+- **Instalar ou atualizar na VM:** colar `instalacao/waveviwer-bloco.txt` no terminal.
+- **Como o código é dividido:** `ESTRUTURA.md`. **Decisões e andamento:** `DIARIO-DE-TRABALHO.md`. **Regras:** `CLAUDE.md`. **Estilo visual:** `APPLE.md`.
+- **Esqueceu a senha do ADM:** `docker exec waveviwer python app.py --nova-senha USUARIO`
