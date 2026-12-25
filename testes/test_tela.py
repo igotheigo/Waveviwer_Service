@@ -1,6 +1,8 @@
 """Testa as telas no Chrome com som de verdade. Uso: python testes/test_tela.py [pasta-das-fotos]"""
+import json
 import logging
 import os
+import random
 import shutil
 import sys
 import tempfile
@@ -189,80 +191,211 @@ def lados_e_tv(b):
     estado = c.storage_state()
     c.close()
 
-    # ---- modo TV: Mi Box (960x540), so com setas, OK e Voltar
-    c = b.new_context(viewport={"width": 960, "height": 540}, device_scale_factor=2, locale="pt-BR", service_workers="block", storage_state=estado, user_agent="Mozilla/5.0 (Linux; Android 9; MIBOX4) AppleWebKit/537.36 Chrome/120 Safari/537.36")
-    pg = vigia(c.new_page())
-    pg.add_init_script("window.__acesa=[]; window.WaveApp={tv:()=>true,endereco:()=>'http://100.80.17.50:4535/',acesa:(v)=>__acesa.push(v),trocar:()=>{window.__trocou=1}}")
-    pg.goto(u2)
-    pg.wait_for_selector(".destaque")
-    foco = lambda: pg.evaluate("(()=>{const a=document.activeElement;return (a.getAttribute('aria-label')||a.innerText||a.className||a.tagName).replace(/\\n/g,' ')})()")  # noqa: E731
+    modo_tv(b, u2, estado, ids)
+    s2.shutdown()
 
-    def k(*ks):
+
+ONDE = """()=>{const ps=[...document.querySelectorAll('#paineis .painel.on')], toc=document.body.classList.contains('com-tocador'), raiz=ps.length?ps[ps.length-1]:toc?document.querySelector('#tocador'):null;
+  const l=(raiz?[raiz,...raiz.querySelectorAll('.foco')].filter(e=>e.matches('.foco')):[...document.querySelectorAll('#palco .foco,#abas .foco')]).filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+  return {n:l.length, camada:ps.length?'painel':toc?'toca':'tela', h:location.hash, l:l.map(e=>{const b=e.getBoundingClientRect(); return {c:e.className,t:(e.getAttribute('aria-label')||e.innerText||'').replace(/\\n/g,' '),cabe:b.left>=-2&&b.top>=-2&&b.right<=innerWidth+2&&b.bottom<=innerHeight+2}})}}"""
+
+
+def modo_tv(b, u, estado, ids):
+    """A pagina da TV (static/tv/): Mi Box, 960x540, so com setas, OK e Voltar."""
+    mi = "Mozilla/5.0 (Linux; Android 9; MIBOX4) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+    c = b.new_context(viewport={"width": 960, "height": 540}, device_scale_factor=2, locale="pt-BR", service_workers="block", storage_state=estado, user_agent=mi)
+    pg = vigia(c.new_page())
+    pg.add_init_script("""window.__acesa=[]; window.WaveApp={tv:()=>true,endereco:()=>'http://100.80.17.50:4535/',acesa:(v)=>__acesa.push(v),trocar:()=>{window.__trocou=1},versao:()=>'1.0'};
+      window.__gl=0; const g=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){ if(/webgl/.test(t)) window.__gl++; return g.call(this,t,...a) }""")
+    pg.goto(u)
+    pg.wait_for_selector(".heroi")
+    pg.wait_for_timeout(400)
+    onde = lambda: pg.evaluate(ONDE)  # noqa: E731
+
+    def foco():
+        o = onde()
+        return o["l"][0]["t"] if o["l"] else ""
+
+    def k(*ks, pausa=60):
         for x in ks:
             pg.keyboard.press(x)
-            pg.wait_for_timeout(60)
+            pg.wait_for_timeout(pausa)
         return foco()
 
-    def espera_foco(txt):
-        pg.wait_for_function("t=>{const a=document.activeElement;return a!==document.body && ((a.getAttribute('aria-label')||'')+a.innerText).includes(t)}", arg=txt, timeout=6000)
-        return True
-    ver("na TV o modo liga sozinho", pg.evaluate("document.documentElement.classList.contains('tv')") and espera_foco("Continuar"))
-    x = [k("ArrowRight"), k("ArrowRight"), k("ArrowLeft")]
-    ver("esquerda e direita ficam na fileira", "Mais opções" in x[0] and x[1] == x[0] and "Continuar" in x[2], x)
-    ver("Voltar leva para a barra e depois sai", pg.evaluate("__wvVoltar()") and foco() == "Ouvindo" and pg.evaluate("__wvVoltar()") is False, foco())
-    k("ArrowRight", "Enter")
-    pg.wait_for_function("document.activeElement.matches('#albuns .cartao')", timeout=6000)
-    prim = foco()
-    ver("trocar de aba ja entra na pagina", bool(prim))
-    larga(pg, "tv albuns")
-    outro = k("ArrowRight")
-    ver("seta anda na grade", outro != prim and pg.evaluate("document.activeElement.matches('#albuns .cartao')"), outro)
-    k("Enter")
-    pg.wait_for_selector("#album .acoes .toca")
-    pg.wait_for_function("document.activeElement.matches('#album .toca')", timeout=6000)
-    ver("abrir o album ja deixa no botao de ouvir", True)
+    def espera(txt, ms=8000):
+        try:
+            pg.wait_for_function("([f,t])=>{const o=eval(f)(); return o.n===1 && o.l[0].t.includes(t)}", arg=["(" + ONDE + ")", txt], timeout=ms)
+            return True
+        except Exception:  # noqa: BLE001 - quem chamou mostra onde o foco ficou
+            foto(pg, "tv-falha")
+            return False
+
+    volta = lambda: pg.evaluate("__wvVoltar()")  # noqa: E731
+    ver("TV: a TV vai sozinha para a pagina dela", pg.evaluate("location.pathname") == "/tv/")
+    ver("TV: abre com o foco no botao de ouvir", "Continuar" in foco() or "Ouvir" in foco(), foco())
+    x = [k("ArrowRight"), k("ArrowRight"), k("ArrowRight"), k("ArrowLeft"), k("ArrowLeft"), k("ArrowLeft")]
+    ver("TV: esquerda e direita ficam na fileira", x[1] == x[2] != x[4] == x[5], x)
+    ver("TV: cima leva para as abas, e dali Voltar sai", k("ArrowUp") == "Ouvindo" and volta() is False)
+    k("ArrowRight")
+    pg.wait_for_selector(".albuns .cartao")
+    ver("TV: parar numa aba ja mostra a tela dela", foco() == "Álbuns" and pg.evaluate("tvEstado().naAba"))
+    foto(pg, "tv-albuns")
     k("ArrowDown")
-    n0 = pg.evaluate("document.activeElement.getAttribute('aria-valuenow')")
-    k("ArrowRight", "ArrowRight")
-    ver("passar pelas estrelas nao da nota", pg.evaluate("document.activeElement.matches('.estrelas')") and pg.evaluate("document.activeElement.getAttribute('aria-valuenow')") == n0)
-    k("Enter", "ArrowRight", "ArrowRight", "Enter")
-    pg.wait_for_timeout(200)
-    ver("com OK as setas dao a nota", pg.evaluate("document.activeElement.getAttribute('aria-valuenow')") == "1" and pg.evaluate("!document.querySelector('.editando')"))
-    pg.evaluate("__wvVoltar()")
-    pg.wait_for_function("document.activeElement.matches('#albuns .cartao')", timeout=6000)
-    ver("Voltar devolve o foco ao mesmo album", foco() == outro, foco())
+    ver("TV: baixo entra na grade", onde()["l"][0]["c"].startswith("cartao"), onde())
+    outro = k("ArrowRight")
     k("Enter")
-    pg.wait_for_function("document.activeElement.matches('#album .toca')", timeout=6000)
+    pg.wait_for_selector(".com-capa .bt.forte")
+    pg.wait_for_timeout(400)
+    ver("TV: abrir o album ja deixa no botao de ouvir", "bt forte" in onde()["l"][0]["c"], onde())
+    volta()
+    ver("TV: Voltar devolve o foco ao mesmo album", espera(outro[:12]), foco())
+    # album de dois discos, opcoes e nota
+    pg.evaluate("i=>location.hash='#/album/'+i", ids["Dois Andares"])
+    pg.wait_for_selector(".com-capa h1:has-text('Dois Andares')")
+    pg.wait_for_timeout(400)
+    ver("TV: disco 1 e disco 2 separados", [t.split("\n")[0] for t in pg.locator(".lista .titulo-parte").all_inner_texts()][:1] == ["Disco 1"])
+    foto(pg, "tv-album")
+    f1 = k("ArrowDown")
+    k("ArrowRight")
+    pg.wait_for_selector("#paineis .painel.on")
+    ver("TV: direita na musica abre as opcoes", onde()["camada"] == "painel" and "Tocar" in foco(), foco())
+    k("ArrowDown", "ArrowDown", "Enter")
+    pg.wait_for_selector(".nota-tv")
+    pg.wait_for_timeout(350)
+    volta()
+    pg.wait_for_timeout(350)
+    ver("TV: Voltar na nota nao guarda nada", onde()["camada"] == "tela" and foco() == f1, (f1, foco()))
+    k("ArrowRight", pausa=350)
+    k("ArrowDown", "ArrowDown", "Enter", pausa=350)
+    k("ArrowRight", "ArrowRight", "ArrowRight")
+    k("Enter", pausa=400)
+    ver("TV: OK guarda a nota", foco() != f1 and "1,5" in foco() or "2" in foco(), foco())
+    # tocar o album: nada de avancar, por caminho nenhum
+    k("ArrowUp", "ArrowUp")
+    pg.evaluate("window.__ordem=[]; const s=wv.som; s.addEventListener('mudou',()=>{ if(s.tocando&&!__ordem.length) __ordem.push(wv.v.tocando&&wv.v.alto.x<.35) })")
+    if "Continuar" in foco():                                      # ja ouvido no celular: recomeca pelo Mais
+        k("ArrowRight", "ArrowRight", "ArrowRight", "Enter", pausa=350)
+        for _ in range(8):
+            if "Recomeçar" in foco():
+                break
+            k("ArrowDown")
+        ver("TV: Mais tem recomecar do inicio", "Recomeçar" in foco(), foco())
     k("Enter")
-    pg.wait_for_function("wv.som.tocando && document.activeElement.matches('#tocador .play')", timeout=15000)
-    larga(pg, "tv tocando")
+    pg.wait_for_function("wv.som.tocando", timeout=20000)
+    pg.wait_for_timeout(500)
+    ver("TV: a musica entra quando a agulha encosta", pg.evaluate("__ordem[0]") is True, pg.evaluate("[__ordem,wv.v.alto.x]"))
+    ver("TV: foco no pausar", foco() == "Pausar" and onde()["camada"] == "toca", foco())
+    ver("TV: braco 3D pronto em imagem, sem abrir 3D", pg.evaluate("__gl") == 0 and pg.evaluate("!!wv.v.folha && wv.v.cvBraco.width>100"))
+    ver("TV: o braco foi desenhado", pg.evaluate("(()=>{const c=wv.v.cvBraco,d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=16)n+=d[i]>200;return n})()") > 2000)
+    ver("TV: uma animacao por peca (o giro fica na placa de video)", pg.evaluate("(()=>{const m=new Map();for(const a of document.querySelector('.vit').getAnimations({subtree:true}))m.set(a.effect.target,(m.get(a.effect.target)||0)+1);return Math.max(...m.values())})()") == 1, pg.evaluate("document.querySelector('.vit').getAnimations({subtree:true}).map(a=>[a.constructor.name,a.playState,a.effect.target.className||a.effect.target.tagName,a.transitionProperty||''].join())"))
+    ver("TV: poucas camadas no toca-discos", pg.evaluate("document.querySelectorAll('.vit *').length") <= 12)
+    ver("TV: tela acesa enquanto toca", pg.evaluate("__acesa.at(-1)") is True)
     foto(pg, "tv-toca")
-    ver("tela acesa enquanto toca", pg.evaluate("__acesa.at(-1)") is True)
+    lugares = """n=>{ if(n!==null) document.querySelector('.toc-nome h2').textContent=n; return ['.toc-palco','.toc-nome p','.fio','.play','.faixas','.visao'].map(s=>{const r=document.querySelector('#tocador '+s).getBoundingClientRect(); return [Math.round(r.top*10),Math.round(r.right*10)]}) }"""
+    nomes = [pg.evaluate(lugares, n) for n in ("Zero", "Porcelina of the Vast Oceans e um nome que nao acaba mais, de tres linhas (Remastered 2012)")]
+    ver("TV: nome comprido nao mexe em nada", nomes[0] == nomes[1], nomes)
+    ver("TV: nada passa da borda", pg.evaluate("[...document.querySelectorAll('#tocador button')].filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().right<=innerWidth-20)"))
+    i0 = pg.evaluate("wv.som.i")
+    k("MediaTrackNext", "ArrowRight", "ArrowRight")
+    ver("TV: no modo album nao existe avancar", pg.evaluate("wv.som.i") == i0 and pg.locator("#tocador .proxima").is_hidden() and "xima" not in foco(), foco())
+    k("ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowUp")
+    k(*["ArrowRight"] * 6)
+    ver("TV: a linha do tempo nao passa do que ja ouviu", pg.evaluate("wv.som.noAlbum <= wv.som.longe + .6"), pg.evaluate("[wv.som.noAlbum,wv.som.longe]"))
+    pg.wait_for_function("wv.som.tocando", timeout=9000)
     pg.wait_for_selector("#tocador.quieto", timeout=9000)
-    pg.wait_for_timeout(800)
-    ver("parado, os botoes somem", pg.evaluate("getComputedStyle(document.querySelector('.toc-botoes')).opacity") == "0")
+    pg.wait_for_timeout(700)
+    ver("TV: parado, os botoes somem", pg.evaluate("getComputedStyle(document.querySelector('.toc-botoes')).opacity") == "0")
     foto(pg, "tv-quieto")
     k("ArrowLeft")
-    ver("a primeira seta so mostra os botoes", pg.evaluate("document.activeElement.matches('.play') && !document.querySelector('#tocador').classList.contains('quieto') && wv.som.querTocar"))
+    ver("TV: a primeira seta so mostra os botoes", pg.evaluate("!document.querySelector('#tocador').classList.contains('quieto') && wv.som.querTocar") and foco() == "Pausar", foco())
     k("Enter")
-    ver("OK pausa e a tela pode apagar", not pg.evaluate("wv.som.querTocar") and pg.evaluate("__acesa.at(-1)") is False)
+    ver("TV: OK pausa e a tela pode apagar", not pg.evaluate("wv.som.querTocar") and pg.evaluate("__acesa.at(-1)") is False)
     pg.evaluate("__wvTecla('MediaPlayPause')")
-    pg.wait_for_function("wv.som.querTocar || wv.v.chegando", timeout=4000)
-    k("ArrowDown", "Enter")
-    pg.wait_for_selector("dialog[open]")
-    pg.wait_for_function("document.querySelector('dialog[open]').contains(document.activeElement)", timeout=4000)
-    pg.evaluate("__wvVoltar()")
-    pg.wait_for_function("!document.querySelector('dialog[open]')", timeout=4000)
-    ver("Voltar fecha a folha e fica no toca-discos", pg.evaluate("location.hash") == "#/tocando")
-    pg.evaluate("__wvPausar()")
-    ver("sair do app pausa", not pg.evaluate("wv.som.querTocar"))
-    pg.evaluate("location.hash='#/ajustes'")
-    pg.wait_for_selector("[data-s=tv]")
-    larga(pg, "tv ajustes")
-    pg.click("[data-s=tv] [data-v=nao]")
-    ver("da para desligar neste aparelho", not pg.evaluate("document.documentElement.classList.contains('tv')"))
+    pg.wait_for_function("wv.som.querTocar", timeout=4000)
+    k("ArrowDown", "ArrowDown", pausa=350)
+    ver("TV: baixo leva as faixas", onde()["camada"] == "painel" and pg.locator("#paineis .titulo-parte").count() == 2, onde())
+    foto(pg, "tv-faixas")
+    k(*["ArrowDown"] * 7)
+    i0 = pg.evaluate("wv.som.i")
+    k("Enter")
+    ver("TV: faixa que ainda nao tocou nao pula", pg.evaluate("wv.som.i") == i0 and onde()["camada"] == "painel" and pg.locator(".aviso").count() > 0, foco())
+    volta()
+    pg.wait_for_timeout(350)
+    ver("TV: Voltar fecha o painel e fica no toca-discos", onde()["camada"] == "toca" and pg.evaluate("location.hash") == "#/tocando")
+    # "Eu viro": o botao aparece com o foco, e um OK vira
+    pg.wait_for_selector(".virar:not([hidden])", timeout=60000)
+    ver("TV: virar espera a pessoa, com o foco no botao", espera("Virar para o disco 2") and not pg.evaluate("wv.som.querTocar"), foco())
+    foto(pg, "tv-virar")
+    k("Enter")
+    pg.wait_for_function("wv.som.tocando && wv.v.lado==='2'", timeout=12000)
+    ver("TV: OK vira o disco e segue", pg.evaluate("wv.som.i") == 4 and espera("Pausar"), foco())
+    # fim do disco
+    pg.wait_for_selector("#tocador.no-fim", timeout=60000)
+    ver("TV: no fim, o foco vai para os botoes do fim", espera("Ouvir de novo", 9000), (onde(), pg.evaluate("document.querySelector('.toc-fim').innerText")))
+    foto(pg, "tv-fim")
+    ver("TV: cima chega na nota do album", "nota" in k("ArrowUp").lower() or "fim-nota" in onde()["l"][0]["c"], onde())
+    volta()
+    pg.wait_for_timeout(600)
+    ver("TV: Voltar fecha o toca-discos", onde()["camada"] == "tela" and onde()["n"] == 1, onde())
+    pg.evaluate("wv.som.tocarSolta && 0; __wvPausar()")
+    ver("TV: sair do app pausa", not pg.evaluate("wv.som.querTocar"))
+    # buscar com o teclado da tela
+    pg.evaluate("location.hash='#/buscar'")
+    pg.wait_for_selector(".teclas")
+    pg.wait_for_timeout(300)
+    pg.keyboard.type("comp")
+    pg.wait_for_selector(".buscar .cartao:has-text('Compacto')", timeout=6000)
+    ver("TV: buscar acha pelo nome", True)
+    foto(pg, "tv-buscar")
+    # nunca perder o foco: teclas ao acaso, sempre um item so, inteiro na tela
+    pg.add_style_tag(content="*{transition:none!important;animation-duration:.01s!important}")
+    ruins = []
+    for semente in (1, 2):
+        rnd = random.Random(semente)
+        for n in range(120):
+            o = onde()
+            t = rnd.choices(["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Enter", "Escape"], [30, 18, 14, 24, 13, 6])[0]
+            txt = o["l"][0]["t"] if o["l"] else ""
+            if t == "Enter" and any(z in txt for z in ("Sair", "Apagar", "Endere")) or t == "Escape" and txt == "Ouvindo":
+                t = "ArrowDown"
+            pg.keyboard.press(t)
+            pg.wait_for_timeout(20 if t.startswith("Arrow") else 350)
+            for _ in range(8):
+                o = onde()
+                if o["n"] == 1 and o["l"][0]["cabe"]:
+                    break
+                pg.wait_for_timeout(250)
+            else:
+                ruins.append((semente, n, t, txt, o))
+    ver("TV: 240 teclas ao acaso e o foco nunca some nem sai da tela", not ruins, ruins[:2])
+    # biblioteca enorme: so existem os cartoes perto do foco
+    d = json.loads(pg.request.get(u + "api/albuns").text())
+    um = d["albuns"][0]
+    d["albuns"] = [{**um, "id": 9000 + n, "nome": "Album %04d" % n} for n in range(3000)]
+    pg.route("**/api/albuns", lambda r: r.fulfill(json=d))
+    pg.goto(u + "tv/#/albuns")
+    pg.wait_for_selector(".albuns .cartao")
+    pg.wait_for_timeout(300)
+    k("ArrowDown", *["ArrowDown"] * 40, pausa=15)
+    pg.wait_for_timeout(300)
+    n = pg.locator(".cartao").count()
+    ver("TV: 3 mil albuns, poucos cartoes na pagina", n < 80 and onde()["n"] == 1 and onde()["l"][0]["cabe"], (n, onde()))
     c.close()
-    s2.shutdown()
+    # a escolha nos Ajustes, num aparelho que nao e TV
+    c = b.new_context(viewport={"width": 1280, "height": 760}, locale="pt-BR", service_workers="block", storage_state=estado)
+    pg = vigia(c.new_page())
+    pg.goto(u + "#/ajustes")
+    pg.wait_for_selector("[data-s=tv]")
+    pg.click("[data-s=tv] [data-v=sim]")
+    pg.wait_for_selector(".heroi")
+    ver("Modo TV ligado abre a tela da TV", pg.evaluate("location.pathname") == "/tv/")
+    pg.goto(u + "tv/#/ajustes")
+    pg.wait_for_selector(".linha-tv:has-text('Sair do modo TV')")
+    pg.evaluate("localStorage.setItem('wv-tv','nao')")
+    pg.reload()
+    pg.wait_for_selector("[data-s=tv]")
+    ver("desligado volta para a tela normal", pg.evaluate("location.pathname") == "/")
+    c.close()
 
 
 EST = "({m:wv.som.modo,i:wv.som.i,pos:wv.som.pos,longe:wv.som.longe,quer:wv.som.querTocar,toca:wv.som.tocando,disco:wv.v.tocando,chega:!!wv.v.chegando,h:location.hash})"

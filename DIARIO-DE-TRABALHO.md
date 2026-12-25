@@ -15,7 +15,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### Secundários
 - [x] Favoritos e notas (versão 2)
 - [x] Playlists (versão 3)
-- [x] Disco 1 e 2, lado A e B, modo TV (versão 4)
+- [x] Disco 1 e 2, lado A e B (versão 4); interface própria da TV (versão 5)
 - [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
 - [ ] Letra das músicas (25/12: o Igor não está pensando nisso por enquanto)
 
@@ -38,6 +38,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 15. Modo TV para a Mi Box, com o controle remoto.
 16. Virar segue os discos oficiais: com disco 1 e 2, vira só entre eles, sem partir cada um ao meio. Lado A e B só em álbum de um disco.
 17. O toca-discos não pode sair do lugar por causa do tamanho do nome da música.
+18. (25/12) A TV não usa o padrão do celular: tem interface própria, no funcionamento da Apple TV, com braço 3D e animações leves.
 
 ## Escolhas do Claude (fáceis de mudar)
 - Virar o disco começa desligado. "Eu viro" só espera com o toca-discos na tela; fechado ou com a tela apagada, vira sozinho. Vale para Ouvir álbum; música solta vira sem esperar; playlist não vira.
@@ -99,3 +100,13 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### 25/12/2026 - versão 4.1: virar segue os discos, título com espaço fixo
 - O Igor ligou "Virar o disco" no Mellon Collie (2 discos, 28 faixas) e viu 4 lados. A versão 4 imitava o vinil duplo (A, B, C, D); ele quer os discos oficiais. Agora o disco 1 fica de um lado e o 2 do outro.
 - Nome de música em duas linhas empurrava o toca-discos. O título agora tem sempre o espaço de duas linhas, encostado embaixo (há teste em 6 tamanhos de tela).
+
+### 25/12/2026 - versão 5: interface própria para a TV
+- O Igor usou a versão 4 na Mi Box: navegação "impossível" (era a tela do celular com setas), braço sem 3D e animações travando.
+- Interface nova em `static/tv/`, no funcionamento da Apple TV: abas em cima, foco que cresce, capas em fileiras, painel pela direita (direita numa música abre as opções), Voltar sobe um nível e devolve o foco ao mesmo lugar. Tocando: 5 s sem tecla e fica só o disco; OK pausa; baixo abre as faixas.
+- Braço: o do celular é WebGL e, na TV dele, caía no braço simples. Dedução, não medida: o desenho pede uma precisão que a placa da Mi Box (Mali-450) não tem. Agora o braço 3D vem pronto em imagens, nos dois braços e nas duas visões.
+- Peso, medido aqui com o processador 6 vezes mais lento e sem placa de vídeo (duas medições de cada), versão 4.1 e versão 5: 20 setas na tela inicial, 1,8 a 2,1 s e 0,8 a 1,0 s de trabalho; disco tocando por 10 s, 3,4 a 3,5 s e 1,3 s; entrada do disco, 20 e cerca de 40 quadros por segundo; peças no toca-discos, 57 e 10. Ficou maior só a espera antes de o disco começar a se mexer (a mesa é pintada ali).
+- Achados: duas animações na mesma peça tiravam o giro da placa de vídeo (há teste); a imagem do braço só era aberta na hora de desenhar e travava a entrada do disco; no fim do disco 1 o foco ficava no pausar, não no "Virar para o disco 2".
+- Testes: percurso com o controle e 240 teclas ao acaso conferindo que sempre há um item com foco, inteiro na tela; 3 mil álbuns com menos de 80 cartões na página.
+- NÃO verificado em aparelho real: a velocidade na Mi Box. Em Ajustes, "Sobre esta TV" mostra navegador, placa de vídeo e os quadros da última troca de disco.
+- PRÓXIMO: o Igor testar na Mi Box e mandar o que aparece em "Sobre esta TV".

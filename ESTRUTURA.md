@@ -12,7 +12,7 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `vitrola.js` - o toca-discos em 3D (só CSS): troca completa (um relógio que anda para a frente e para trás), troca rápida (`trocaRapida`: dois discos em molas que se revezam), virar de lado (`virar`: relógio `tv`), braço, agulha, giro, pintura do disco
 - `braco.js` - braço, agulha, contrapeso, base e apoio em WebGL (curvo e reto), com reflexo, sombra macia e modo leve para aparelho fraco. Sem WebGL, a vitrola usa o braço simples de CSS
 - `lados.js` - divide o álbum onde o disco vira: nos discos oficiais ou, se for um só, em lado A e B (corte entre duas faixas, perto do meio); e os títulos da lista
-- `tv.js` - modo TV: foco por zonas com as setas, OK, Voltar, botões que somem, tela acesa. Conversa com o app Android por `window.WaveApp` e recebe `__wvVoltar`, `__wvPausar`, `__wvTecla`
+- `tv.js` - só a escolha "Modo TV" dos Ajustes e o Voltar do app Android num celular. Quem manda a TV para `/tv/` é o começo do `index.html`
 - `som.js` - motor de som: modos `album`, `solta` e `lista` (playlists; cada faixa traz o disco dela em `alb`; `lugar` = onde guardar o ponto em que parou), dois `<audio>` para emendar as faixas, tela de bloqueio, gravação do lugar
 - `gosto.js` - favoritos e notas: memória no aparelho, envio (com volta se o servidor recusar), coração, estrelas, folha da música. Avisa todo mundo pelo evento `wv-gosto`
 - `playlists.js` - aba Playlists, página de cada uma, arrumar a ordem, foto, "Pôr em uma playlist"
@@ -21,7 +21,14 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `ajustes.js` - entrar, ajustes, biblioteca (ADM), contas (ADM)
 - `nucleo.js` - pedidos, avisos, folhas, ícones, formatos, `pinta` (cores do álbum em qualquer pedaço da tela)
 
-**servidor/static/css/** - `base.css`, `telas.css`, `tocador.css`, `vitrola.css`, `tv.css`
+**servidor/static/css/** - `base.css`, `telas.css`, `tocador.css`, `vitrola.css`
+
+**servidor/static/tv/** - a interface da TV, página à parte (`/tv/`). Usa o som, os favoritos e o `tocador.js` do celular; telas, foco e toca-discos são dela
+- `app.js` - abas, endereços (`#/`, `#/albuns`, `#/playlists`, `#/buscar`, `#/ajustes`, `#/album/ID`, `#/artista/NOME`, `#/playlist/ID`, `#/tocando`), todas as teclas, o tocador (botões que somem, painel de faixas), tela acesa, entrar, "Sobre esta TV". Conversa com o app Android por `window.WaveApp` e dá a ele `__wvVoltar`, `__wvPausar`, `__wvTecla`
+- `foco.js` - `Fileira`, `Grade`, `Lista` e `Tela`: o foco é a classe `.foco`, a posição é conta (não mede a página), e só existem os itens perto dele
+- `telas.js` - cada tela; `painel.js` - painel que entra pela direita (opções, faixas, nota)
+- `vitrola.js` - `VitrolaTV`, com os mesmos comandos da `Vitrola` do celular: mesa pintada uma vez, disco, brilho e braço em camadas prontas
+- `braco-*.webp`, `braco.json` - o braço 3D já desenhado em 25 ângulos, com sombra; saem de `ferramentas/assar_braco.py`, que fotografa o `braco.js`
 
 **android/** - app para a TV (WebView, sem Gradle): `CHAVE=... SENHA=... ./build.sh <versionCode> <versionName>`; o resultado vai para `servidor/static/Waveviwer.apk` e sai em `/app.apk`
 **testes/** - `musicas.py` cria uma biblioteca inventada em todos os formatos; `test_servidor.py`; `test_tela.py [pasta]` (Chrome, com som; guarda fotos na pasta)

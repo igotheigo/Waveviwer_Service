@@ -6,7 +6,7 @@ import { temLados, titulosDe } from './lados.js';
 import { porEmPlaylist, telaPlaylist, telaPlaylists } from './playlists.js';
 import { aprenderAlbum, aprenderBiblioteca, coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
 import { telaAjustes, telaContas, telaEntrar } from './ajustes.js';
-import { montarTV } from './tv.js';
+import { montarPonte } from './tv.js';
 
 S.passos = 0;
 const telas = ['entrar', 'lobby', 'albuns', 'album', 'playlists', 'playlist', 'ajustes', 'contas'], onde = {}, rolou = {};
@@ -144,7 +144,7 @@ function entrou() { $('#barra').hidden = false; aplicarPrefs(); ir(); }
 async function comecar() {
   for (const t of telas) onde[t] = $('#' + t); aplicarPrefs();
   let s; try { s = await api('GET', '/api/state'); } catch (e) { onde.lobby.hidden = false; erroNaTela(onde.lobby, e, () => location.reload()); return; } finally { $('#carregando').remove(); }
-  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini')); montarTV();
+  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini')); montarPonte();
   addEventListener('hashchange', () => { S.passos++; ir(); }); addEventListener('wv-tema', () => corDaBarra(S.rota === 'lobby' ? S.corLobby : ''));
   addEventListener('wv-saiu', () => { som.parar(); location.reload(); });
   let t = 0; som.addEventListener('salvou', () => { clearTimeout(t); t = setTimeout(() => { if (S.rota === 'lobby') telaLobby(onde.lobby); else if (S.rota === 'album' && som.modo === 'album' && !numerosAlbum(onde.album)) telaAlbum(onde.album); }, 400); });

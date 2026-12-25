@@ -14,6 +14,10 @@
 12. Antes de publicar: `python testes/test_servidor.py`, `python testes/test_tela.py`, `python instalacao/tests/test_instalar.py --mutar`. Atualize `DIARIO-DE-TRABALHO.md`.
 13. As playlists fixas (Favoritos, Avaliadas, Mais ouvidas) não podem ser apagadas nem renomeadas.
 14. Tela aberta não se redesenha inteira a cada gravação do lugar: mudar só os números (senão o disco dá um tranco).
-15. Arquivo novo em `static/`: incluir na lista `ARQ` do `sw.js`.
-16. Tela nova ou botão novo tem de funcionar no modo TV (setas, OK, Voltar): `tv.js`.
+15. Arquivo novo em `static/`: incluir na lista `ARQ` do `sw.js` (menos os de `static/tv/`, que o celular não usa).
+16. **A TV tem interface própria** em `static/tv/` (página `/tv/`), no jeito da Apple TV: nunca reaproveitar a tela do celular nela. Recurso novo ganha a versão da TV lá, com setas, OK e Voltar. Leveza, pensando na Mi Box:
+    - o que se mexe usa só `transform` e `opacity`, na placa de vídeo, com **uma animação por peça** (duas na mesma peça tiram a placa de vídeo do trabalho);
+    - nada de WebGL, desfoque, `color-mix` ou sombra que muda; a mesa é pintada uma vez por álbum;
+    - lista e grade só criam o que está perto do foco; o foco anda por fileiras, sem medir a página.
+    - Mudou o braço em `braco.js`? Rode `python ferramentas/assar_braco.py` para refazer as imagens do braço da TV.
 17. A chave que assina o APK nunca vai para o repositório. Atualização do app precisa da mesma chave (cópia no Projeto: `waveviwer/apk-chave-assinatura.txt`).

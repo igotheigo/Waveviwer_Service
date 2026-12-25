@@ -821,6 +821,13 @@ def create_app(config=None):
         r.headers["Cache-Control"] = "no-cache"
         return r
 
+    @app.get("/tv/")
+    def tela_da_tv():
+        """A interface da TV e uma pagina a parte: leve, e so com o controle remoto."""
+        r = send_from_directory(HERE / "static/tv", "index.html", max_age=0)
+        r.headers["Cache-Control"] = "no-cache"
+        return r
+
     @app.get("/app.apk")
     def apk():
         """Endereco curto para baixar o app na TV (pelo Downloader). Sem entrar: e so a casca, e o servidor ja e so do Tailscale."""

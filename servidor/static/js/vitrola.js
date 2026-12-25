@@ -22,6 +22,27 @@ const trecho = (t, a, b) => { const x = lim((t - a) / (b - a)); return x * x * x
 const mistura = (a, b, k) => a + (b - a) * k;
 const camadas = (n, cls, z0, z1) => Array.from({ length: n }, (_, i) => `<i class="${cls}" style="--k:${i / Math.max(1, n - 1)};transform:translateZ(calc(var(--u)*${mistura(z0, z1, i / Math.max(1, n - 1)).toFixed(2)}))"></i>`).join('');
 
+/* pinta uma face numa tela quadrada: capa inteira ou vinil preto, sulcos, um vao liso entre as faixas e a letra do lado */
+export function pintarFace(cv, px, { imagem, marcas, estilo, lado }) {
+  const g = cv.getContext('2d'); cv.width = cv.height = px;
+  const m = px / 2, e = m / RD, volta = (r) => { g.beginPath(); g.arc(m, m, r * e, 0, 7); };
+  const cobre = (r) => { const i = imagem, w = i.naturalWidth || 1, h = i.naturalHeight || 1, k = Math.max(2 * r * e / w, 2 * r * e / h); g.save(); volta(r); g.clip(); g.drawImage(i, m - w * k / 2, m - h * k / 2, w * k, h * k); g.restore(); };
+  const preto = estilo === 'preto', risco = (r, larg, cor) => { g.strokeStyle = cor; g.lineWidth = larg * e; volta(r); g.stroke(); };
+  if (preto) { g.fillStyle = '#121113'; volta(RD); g.fill(); } else cobre(RD);
+  const passo = Math.max(0.24, 1.25 / e); let s = 7;
+  for (let r = DENTRO - 0.6; r < FORA + 0.6; r += passo) { s = (s * 16807) % 2147483647; const n = s / 2147483647; risco(r, passo * 0.5, preto ? `rgba(255,255,255,${(0.02 + n * 0.055).toFixed(3)})` : n > 0.5 ? `rgba(255,255,255,${(n * 0.1).toFixed(3)})` : `rgba(0,0,0,${(0.05 + n * 0.12).toFixed(3)})`); }
+  for (const f of marcas) { const r = raio(f); risco(r, 0.62, preto ? '#1d1c1f' : 'rgba(0,0,0,.2)'); risco(r - 0.36, 0.12, preto ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)'); }
+  if (preto) { risco(ROTULO + 1.5, 2.6, '#161517'); cobre(ROTULO); risco(ROTULO, 0.16, 'rgba(0,0,0,.45)'); }
+  else { risco(DENTRO - 1.7, 0.12, 'rgba(255,255,255,.28)'); }
+  risco(RD - 0.35, 0.7, preto ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.22)'); risco(RD - 0.8, 0.12, 'rgba(255,255,255,.22)');
+  g.globalCompositeOperation = 'destination-out'; volta(0.95); g.fill(); g.globalCompositeOperation = 'source-over'; risco(1.15, 0.3, 'rgba(0,0,0,.35)');
+  if (lado) {      // a letra do lado, pequena, perto do pino
+    const y = m + 6.6 * e; g.beginPath(); g.arc(m, y, 2.7 * e, 0, 7); g.fillStyle = 'rgba(12,12,14,.62)'; g.fill();
+    g.fillStyle = '#fff'; g.font = `700 ${(3.3 * e).toFixed(1)}px system-ui,Roboto,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lado, m, y + 0.18 * e);
+  }
+}
+export { C, DENTRO, DESCANSO, DIST, FORA, INCL, RD, RP, Z, angulo, lim, mistura, trecho };
+
 export class Vitrola {
   /* fn: aoTocar() agulha encostou; aoPousar() disco no prato; aoArrastar(f) braco na mao; aoSoltar(f|null) null = tirou do disco */
   constructor(raiz, { visao = 'deitada', disco = 'capa', giro = 'calmo', braco = 'curvo', ...fn } = {}) {
@@ -254,22 +275,7 @@ export class Vitrola {
   /* ---------- a face do disco: uma imagem so, pintada uma vez, com um vao liso entre uma faixa e outra ---------- */
   pintar() {
     if (!this.imagem || !this.u) return; this.recolorir();
-    const px = this.px = this.pxFace(), cv = this.novo.face, g = cv.getContext('2d'); cv.width = cv.height = px;
-    const m = px / 2, e = m / RD, volta = (r) => { g.beginPath(); g.arc(m, m, r * e, 0, 7); };
-    const cobre = (r) => { const i = this.imagem, w = i.naturalWidth || 1, h = i.naturalHeight || 1, k = Math.max(2 * r * e / w, 2 * r * e / h); g.save(); volta(r); g.clip(); g.drawImage(i, m - w * k / 2, m - h * k / 2, w * k, h * k); g.restore(); };
-    const preto = this.estilo === 'preto', risco = (r, larg, cor) => { g.strokeStyle = cor; g.lineWidth = larg * e; volta(r); g.stroke(); };
-    if (preto) { g.fillStyle = '#121113'; volta(RD); g.fill(); } else cobre(RD);
-    const passo = Math.max(0.24, 1.25 / e); let s = 7;
-    for (let r = DENTRO - 0.6; r < FORA + 0.6; r += passo) { s = (s * 16807) % 2147483647; const n = s / 2147483647; risco(r, passo * 0.5, preto ? `rgba(255,255,255,${(0.02 + n * 0.055).toFixed(3)})` : n > 0.5 ? `rgba(255,255,255,${(n * 0.1).toFixed(3)})` : `rgba(0,0,0,${(0.05 + n * 0.12).toFixed(3)})`); }
-    for (const f of this.marcas) { const r = raio(f); risco(r, 0.62, preto ? '#1d1c1f' : 'rgba(0,0,0,.2)'); risco(r - 0.36, 0.12, preto ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.4)'); }
-    if (preto) { risco(ROTULO + 1.5, 2.6, '#161517'); cobre(ROTULO); risco(ROTULO, 0.16, 'rgba(0,0,0,.45)'); }
-    else { risco(DENTRO - 1.7, 0.12, 'rgba(255,255,255,.28)'); }
-    risco(RD - 0.35, 0.7, preto ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.22)'); risco(RD - 0.8, 0.12, 'rgba(255,255,255,.22)');
-    g.globalCompositeOperation = 'destination-out'; volta(0.95); g.fill(); g.globalCompositeOperation = 'source-over'; risco(1.15, 0.3, 'rgba(0,0,0,.35)');
-    if (this.lado) {      // a letra do lado, pequena, perto do pino
-      const y = m + 6.6 * e; g.beginPath(); g.arc(m, y, 2.7 * e, 0, 7); g.fillStyle = 'rgba(12,12,14,.62)'; g.fill();
-      g.fillStyle = '#fff'; g.font = `700 ${(3.3 * e).toFixed(1)}px system-ui,Roboto,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.lado, m, y + 0.18 * e);
-    }
-    this.novo.brilho.classList.toggle('no-preto', preto);
+    pintarFace(this.novo.face, this.px = this.pxFace(), this);
+    this.novo.brilho.classList.toggle('no-preto', this.estilo === 'preto');
   }
 }

@@ -7,7 +7,7 @@ Serviço de música feito para ouvir **álbuns inteiros**, com um toca-discos na
 - **Música solta:** tocar numa faixa toca só ela e segue o resto do álbum, com botão de pular. Não entra em Ouvindo.
 - **Toca-discos:** o disco sai da capa, deita no prato e a música entra quando a agulha encosta. Visão a 45 graus ou de cima, disco com a capa inteira ou vinil preto, braço curvo ou reto. Se quiser, o disco vira: entre o disco 1 e o disco 2 ou, em álbum de um disco, no meio (lado A e lado B). Sozinho ou esperando você virar. O braço marca o andamento do álbum e pode ser arrastado.
 - **Álbuns com mais de um disco:** separados na página e na lista de faixas. O disco vem da etiqueta, da pasta (`CD1`, `Álbum (Disc 2)`), do nome do arquivo (`1-01`, `201`) ou do nome do álbum.
-- **Modo TV:** o app inteiro com o controle remoto e o toca-discos em tela cheia. Na caixa de TV, baixe o app em `http://SERVIDOR:4535/app.apk`.
+- **Na TV:** uma interface só para ela (`/tv/`), no jeito da Apple TV: abas em cima, capas grandes, setas, OK e Voltar, e o toca-discos em tela cheia com os botões que somem. Abre sozinha na TV. Na caixa de TV, baixe o app em `http://SERVIDOR:4535/app.apk`.
 - **Playlists:** três fixas, que não se apagam (Favoritos, Avaliadas e Mais ouvidas), e as que a pessoa cria: música ou álbum inteiro, ordem arrumada com o dedo, foto na capa, compartilhar com as outras contas. Cada música toca com o disco dela, em troca rápida, e a playlist lembra onde parou.
 - **Favoritos:** álbum, música e artista, dentro de Playlists.
 - **Notas:** 5 estrelas com meia, para álbum e para música. O app pergunta a nota quando o álbum termina e mostra ao lado a média das músicas. Só a própria pessoa vê.

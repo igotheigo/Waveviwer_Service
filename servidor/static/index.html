@@ -2,6 +2,7 @@
 <html lang="pt-BR" data-tema="claro">
 <head>
 <meta charset="utf-8">
+<script>/* a TV tem uma pagina so dela: nem comeca a carregar esta */try{var W=window.WaveApp,naTV=!!(W&&W.tv&&W.tv()),esc=localStorage.getItem('wv-tv')||'auto';if(naTV||esc==='sim'||esc==='auto'&&/android tv|googletv|google tv|mibox|mitv|aft[a-z]|bravia|smart-?tv|smarttv|tizen|web0s|webos|crkey|shield/i.test(navigator.userAgent)){document.documentElement.hidden=true;location.replace('/tv/'+location.hash)}}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <meta name="description" content="Música para ouvir álbuns inteiros, num toca-discos.">
@@ -9,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icones/icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icones/apple-180.png">
-<link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/telas.css"><link rel="stylesheet" href="/css/vitrola.css"><link rel="stylesheet" href="/css/tocador.css"><link rel="stylesheet" href="/css/tv.css">
+<link rel="stylesheet" href="/css/base.css"><link rel="stylesheet" href="/css/telas.css"><link rel="stylesheet" href="/css/vitrola.css"><link rel="stylesheet" href="/css/tocador.css">
 <script>try{var t=localStorage.getItem('wv-tema')||'auto';document.documentElement.dataset.tema=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'escuro':'claro'):t}catch(e){}</script>
 <script type="module" src="/js/app.js"></script>
 </head>

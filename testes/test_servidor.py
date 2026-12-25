@@ -3,6 +3,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -371,6 +372,13 @@ ver("onde cada um parou vai junto", e1["faixa_id"] == 3 and e1["pos"] == 30 and 
 ver("favorito e nota vao junto", k.execute("SELECT alvo FROM favoritos").fetchone()[0] == "1" and tuple(k.execute("SELECT alvo, nota FROM notas").fetchone()) == ("1", 9))
 k.close()
 shutil.rmtree(T3)
+# ---- a pagina da TV e a parte, e tudo o que ela pede existe
+r = cli().get("/tv/")
+pecas = re.findall(r'(?:href|src)="(/[^"]+)"', r.text) + ["/tv/braco.json"] + ["/tv/braco-%s-%s.webp" % (a, v) for a in ("curvo", "reto") for v in ("deitada", "topo")] + ["/tv/%s.js" % n for n in ("foco", "telas", "painel", "vitrola")]
+ver("a pagina da TV abre, sempre fresca", r.status_code == 200 and "/tv/app.js" in r.text and r.headers["Cache-Control"] == "no-cache", r.status_code)
+ver("tudo o que a pagina da TV pede existe", len(pecas) >= 13 and all(cli().get(x).status_code == 200 for x in pecas), [x for x in pecas if cli().get(x).status_code != 200])
+sw = cli().get("/sw.js").text
+ver("tudo o que o sw.js guarda existe", all(cli().get(x).status_code == 200 for x in re.findall(r"'(/[^']*)'", sw.split("const ARQ")[1].split("]")[0])))
 # ---- app da TV: endereco curto, sem entrar
 r = cli().get("/app.apk")
 ver("o app da TV baixa sem entrar", r.status_code == 200 and r.data[:4] == b"PK\x03\x04" and b"classes.dex" in r.data and "attachment" in r.headers["Content-Disposition"], r.status_code)

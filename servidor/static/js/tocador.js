@@ -21,11 +21,13 @@ const chave = () => { const l = lado(); return som.disco.id + (l ? '/' + l.k : '
 const marcas = (a) => { if (a.cortes) return a.cortes; const l = a === som.disco && lado(), fs = l ? a.lista.slice(l.de, l.ate) : a.lista; let s = 0; const t = l ? l.dur : a.duracao || 1; return fs.slice(0, -1).map((f) => (s += f.duracao) / t); };
 const prato = (a, imagem) => ({ imagem, marcas: marcas(a), f: frac(), lado: lado()?.marca || '' });
 const imagens = new Map();
-function carregaImagem(a) { const u = srcCapa(a, 'g'); if (!imagens.has(u)) { if (imagens.size > 6) imagens.delete(imagens.keys().next().value); imagens.set(u, new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { if (i.dataset.reserva) return r(i); i.dataset.reserva = 1; i.src = srcCapa({ ...a, capa: '' }); }; i.src = u; })); } return imagens.get(u); }
+function carregaImagem(a) { const u = srcCapa(a, 'g'); if (!imagens.has(u)) { if (imagens.size > (tv ? 2 : 6)) imagens.delete(imagens.keys().next().value); imagens.set(u, new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => { if (i.dataset.reserva) return r(i); i.dataset.reserva = 1; i.src = srcCapa({ ...a, capa: '' }); }; i.src = u; })); } return imagens.get(u); }
 const mudaTexto = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
-export function montarTocador(onde, barrinha) {
-  raiz = onde; mini = barrinha;
+/* op.Vitrola: a TV traz o toca-discos dela (tv/vitrola.js); o resto da conversa entre som e disco e igual */
+let tv = false;
+export function montarTocador(onde, barrinha, op = {}) {
+  raiz = onde; mini = barrinha; tv = !!op.Vitrola;
   raiz.innerHTML = `<header class="toc-topo"><button type="button" class="redondo leve fechar" aria-label="Fechar o toca-discos">${ic('baixo')}</button><p class="toc-modo"></p><button type="button" class="redondo leve visao"></button></header>
     <div class="toc-palco"><div class="vit"></div><button type="button" class="bt forte virar" hidden></button></div>
     <div class="toc-info"><div class="toc-cima"><div class="toc-nome"><h2></h2><p><a class="toc-artista"></a></p></div><span class="toc-gosto"></span></div><p class="toc-qual"></p>
@@ -34,14 +36,14 @@ export function montarTocador(onde, barrinha) {
       <div class="toc-pe"><button type="button" class="bt leve faixas">${ic('lista')}<span></span></button><button type="button" class="bt leve avaliar">${ic('estrela')}<span></span></button><label class="vol">${ic('som')}<input type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></label></div></div>
     <div class="toc-fim" hidden></div>`;
   const p = prefs();
-  v = new Vitrola($('.vit', raiz), { visao: p.visao || 'deitada', disco: p.disco || 'capa', giro: p.giro || 'calmo', braco: p.braco || 'curvo',
+  v = new (op.Vitrola || Vitrola)($('.vit', raiz), { visao: p.visao || 'deitada', disco: p.disco || 'capa', giro: p.giro || 'calmo', braco: p.braco || 'curvo',
     aoTocar: () => { if (prefs().som_agulha !== false) agulha(); if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(8); som.tocar(); },
     aoPegar: () => { som.suspender(); },
     aoArrastar: (f) => { arrastando = true; mostraArrasto(f); },
     aoSoltar: (f, soToque) => { arrastando = false; if (f === null) { som.pausar(); atualiza(); return; } if (!soToque) som.irPara(emSegundos(f)); if (v.queria || !soToque) { som.liberar(); prepararAgulha(); encostar(); }      // por a agulha no disco com a mao toca, mesmo que estivesse parado
       else v.agulhaNoAr(frac()); atualiza(); } });
   v.dormir(true); som.cruza = (a, b) => { const x = lado(a); return !!x && x !== lado(b); };
-  mola = new Mola(1, (y) => { raiz.style.transform = y ? `translateY(${y * 100}%)` : ''; });
+  mola = tv ? some(raiz) : new Mola(1, (y) => { raiz.style.transform = y ? `translateY(${y * 100}%)` : ''; });
   $('.fechar', raiz).onclick = () => voltar(); $('.play', raiz).onclick = () => alternar(); $('.anterior', raiz).onclick = () => { som.anterior(); segueAgulha(); }; $('.proxima', raiz).onclick = () => { som.proxima(); segueAgulha(); };
   $('.virar', raiz).onclick = (e) => { e.stopPropagation(); alternar(true); }; $('.visao', raiz).onclick = () => { const n = v.visao === 'topo' ? 'deitada' : 'topo'; v.verDe(n); guardarPrefs({ visao: n }); botaoVisao(); };
   $('.toc-palco', raiz).addEventListener('click', (e) => { if (e.target.closest('.v-pega')) return; if (esperaVirar) alternar(true); else v.apressar(); });
@@ -60,6 +62,8 @@ export function montarTocador(onde, barrinha) {
   });
   window.wv = { som, v };
 }
+/* na TV a tela aparece e some por transparencia, que a placa de video faz sozinha */
+const some = (e) => ({ x: 1, fn(y) { this.x = y; e.style.transition = 'none'; e.style.opacity = 1 - y; }, pular(y) { this.fn(y); }, async ir(y) { this.x = y; void e.offsetWidth; e.style.transition = 'opacity .28s ease'; e.style.opacity = 1 - y; await espera(290); } });
 export function escutaViva(id) {
   if (!som.album || som.album.id !== id || som.modo !== 'album' || fimDe) return null; const f = som.faixa;
   return { faixa: f.id, indice: som.i, faixa_nome: f.nome, pos: som.pos, longe: som.longe, ouvido: som.noAlbum, total: som.total, no_lobby: true, viva: true };
@@ -121,7 +125,7 @@ export function alternar(quer) {
   if (!aberto || document.hidden) { som.tocar(); return; }            // sem ninguem olhando o toca-discos, a musica entra na hora
   if (v.trocando) v.apressar(); if (!v.chegando) encostar(); atualiza();
 }
-const segueAgulha = () => { if (discoDe !== chave() || naLista() && v.chegando) return; if (v.temDisco && som.querTocar) v.seguir(frac()); else if (v.temDisco) v.agulhaNoAr(frac()); };
+export const segueAgulha = () => { if (discoDe !== chave() || naLista() && v.chegando) return; if (v.temDisco && som.querTocar) v.seguir(frac()); else if (v.temDisco) v.agulhaNoAr(frac()); };
 
 /* ---------------- abrir e fechar (a rota #/tocando manda) */
 export async function abre() {
@@ -166,9 +170,10 @@ function atualiza() {
   if (!som.querTocar && v.tocando && !arrastando) v.pausar();
   limites(); if (naLista() && a.lista[som.i + 1]) carregaImagem(a.lista[som.i + 1].alb); anda();
 }
-let fioNaMao = null;
-function anda() {
-  if (!som.album) return; const f = som.faixa, d = f.duracao, p = fioNaMao ?? Math.min(som.pos, d), pode = som.modo === 'album' ? Math.min(d, Math.max(0, som.longe - som.antes[som.i])) : d;
+let fioNaMao = null, segundo = '';
+function anda(e) {
+  if (!som.album) return; if (tv && e && e.type === 'tempo') { const q = som.i + '/' + Math.floor(som.pos); if (q === segundo) return; segundo = q; }      // na TV, uma vez por segundo basta
+  const f = som.faixa, d = f.duracao, p = fioNaMao ?? Math.min(som.pos, d), pode = som.modo === 'album' ? Math.min(d, Math.max(0, som.longe - som.antes[som.i])) : d;
   if (aberto) {
     const e = $('.fio', raiz); e.style.setProperty('--p', p / d); e.style.setProperty('--l', pode / d); e.setAttribute('aria-valuemax', Math.round(d)); e.setAttribute('aria-valuenow', Math.round(p)); e.setAttribute('aria-valuetext', `${relogio(p)} de ${relogio(d)}`);
     const [x, y] = raiz.querySelectorAll('.toc-tempos span'); mudaTexto(x, relogio(p)); mudaTexto(y, som.modo === 'album' ? `${faltam(som.total - som.noAlbum)} do álbum` : relogio(d)); if (som.modo === 'album') limites(); if (!arrastando) v.seguir(frac());
@@ -209,6 +214,6 @@ async function acabou({ album, modo }) {
 }
 function cancelaFim() { const f = $('.toc-fim', raiz); f.classList.remove('on'); f.hidden = true; raiz.classList.remove('no-fim'); }
 addEventListener('keydown', (e) => {
-  if (!som.album || e.target.closest?.('input,textarea,select,dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (tv || !som.album || e.target.closest?.('input,textarea,select,dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === ' ' && !e.target.closest?.('button,a')) { e.preventDefault(); alternar(); } else if (aberto && e.key === 'Escape') voltar(); else if (aberto && e.key === 'v') $('.visao', raiz).click();
 });
