@@ -114,3 +114,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### 25/12/2026 - versão 5.1: só vira quem tem 2 discos
 - A versão 4.1 tinha acertado o álbum duplo, mas continuava virando no meio os álbuns de um disco (lado A e lado B). O Igor explicou que só queria virar nos álbuns que têm 2 discos de fato. Lado A e B saiu do app inteiro, no celular e na TV. O ajuste "Virar o disco" continua com Não, Sozinho e Eu viro.
 - Testes: álbum de um disco toca inteiro sem virar com o ajuste em "Sozinho" e em "Eu viro"; o resto dos testes de virar passou para o álbum duplo.
+
+### 25/12/2026 - versão 5.2: na TV, o disco sai de dentro da capa
+- O Igor viu na TV o vinil saindo pela frente da capa; no celular ele sai de trás. Era a ordem das camadas: no ar, o disco ficava acima da capa. Agora a capa fica na frente, na entrada e também quando o disco volta para ela no fim do álbum, nas duas visões.
+- Comparado quadro a quadro com o celular. Há teste nas duas telas, que falha se a ordem voltar a ser a antiga.

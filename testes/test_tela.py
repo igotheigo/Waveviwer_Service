@@ -52,6 +52,13 @@ def larga(pg, onde):
     ver("nada sai da tela: " + onde, not r, r)
 
 
+def espia_capa(pg):
+    """Na TV: anota, enquanto o disco sai da capa ou volta para ela, se a capa esta na frente dele (ele sai de dentro dela)."""
+    pg.evaluate("""()=>{ if(window.__espia) clearInterval(__espia); window.__capa=[]; if(!window.__toca){ window.__toca=document.createElement('style'); __toca.textContent='.vit *{pointer-events:auto!important}'; }
+      window.__espia=setInterval(()=>{ const c=wv.v.capa, d=wv.v.novo.el, o=(e)=>{const s=getComputedStyle(e); return s.visibility==='hidden'?0:+s.opacity}; if(o(c)<.5||o(d)<.5) return; document.head.append(__toca);
+        const r=c.getBoundingClientRect(), l=document.elementsFromPoint(r.left+r.width/2, r.top+r.height*.12); __toca.remove(); const ic=l.findIndex(e=>c.contains(e)), id=l.findIndex(e=>d.contains(e)); if(ic>=0&&id>=0) __capa.push(ic<id) },25) }""")
+
+
 def lados_e_tv(b):
     """Disco 1 e disco 2, virar o disco so entre eles, e o app inteiro com o controle remoto. Biblioteca a parte, com faixas de poucos segundos."""
     ap2 = A.create_app({"DATA": str(T / "data2"), "MUSICA": str(musicas.criar(T / "m2", 4, musicas.DUPLO, False))})
@@ -92,6 +99,13 @@ def lados_e_tv(b):
     # sem virar: tudo como antes
     pg.click("#album .acoes .toca")
     pg.wait_for_function("wv.som.tocando", timeout=15000)
+    # no celular a ordem e por profundidade 3D: para a entrada no meio e ve se tirar o disco muda a parte de cima da capa
+    r = pg.evaluate("()=>{const v=wv.v; cancelAnimationFrame(v.raf); v.raf=0; v.acorda=()=>{}; window.__t0=v.t; v.t=.9; v.desenha(); const r=v.capa.getBoundingClientRect(), d=v.novo.el.getBoundingClientRect(); return {x:r.x+8,y:r.y+8,width:r.width-16,height:r.height*.3,cobre:d.top<r.top-20&&d.bottom>r.top+r.height*.2}}")
+    cobre = r.pop("cobre")
+    com, _ = pg.screenshot(clip=r), pg.evaluate("wv.v.novo.el.style.visibility='hidden'")
+    sem, _ = pg.screenshot(clip=r), pg.evaluate("wv.v.capa.style.visibility='hidden'")
+    ver("o disco sai de dentro da capa", cobre and com == sem and com != pg.screenshot(clip=r), (cobre, com == sem))
+    pg.evaluate("()=>{const v=wv.v; v.t=__t0; delete v.acorda; v.desenha(); v.acorda()}")
     ver("sem o ajuste nao ha lado", modo() == "Ouvindo o álbum" and pg.evaluate("wv.v.lado") == "")
     pg.wait_for_function("wv.som.i===2 && wv.som.tocando", timeout=20000)
     ver("sem o ajuste o disco nao vira", not pg.evaluate("wv.v.virando") and pg.evaluate("wv.v.f") > .4)
@@ -287,8 +301,11 @@ def modo_tv(b, u, estado, ids):
                 break
             k("ArrowDown")
         ver("TV: Mais tem recomecar do inicio", "Recomeçar" in foco(), foco())
+    espia_capa(pg)
     k("Enter")
     pg.wait_for_function("wv.som.tocando", timeout=20000)
+    ver("TV: o disco sai de dentro da capa", pg.evaluate("__capa.length>3 && __capa.every(Boolean)"), pg.evaluate("__capa"))
+    pg.evaluate("__capa.length=0")
     pg.wait_for_timeout(500)
     ver("TV: a musica entra quando a agulha encosta", pg.evaluate("__ordem[0]") is True, pg.evaluate("[__ordem,wv.v.alto.x]"))
     ver("TV: foco no pausar", foco() == "Pausar" and onde()["camada"] == "toca", foco())
@@ -338,6 +355,7 @@ def modo_tv(b, u, estado, ids):
     ver("TV: OK vira o disco e segue", pg.evaluate("wv.som.i") == 4 and espera("Pausar"), foco())
     # fim do disco
     pg.wait_for_selector("#tocador.no-fim", timeout=60000)
+    ver("TV: no fim, o disco volta para dentro da capa", pg.evaluate("clearInterval(__espia); __capa.length>3 && __capa.every(Boolean)"), pg.evaluate("__capa"))
     ver("TV: no fim, o foco vai para os botoes do fim", espera("Ouvir de novo", 9000), (onde(), pg.evaluate("document.querySelector('.toc-fim').innerText")))
     foto(pg, "tv-fim")
     ver("TV: cima chega na nota do album", "nota" in k("ArrowUp").lower() or "fim-nota" in onde()["l"][0]["c"], onde())
