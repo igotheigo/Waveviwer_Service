@@ -69,3 +69,6 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Braço, agulha e contrapeso refeitos em WebGL. Achado: a sombra redesenhava o modelo inteiro 40 vezes; passou a usar uma cópia simples do modelo, e há um modo leve automático para aparelho que não dá conta.
 - NÃO verificado em aparelho real: fluidez do braço novo no Moto G56 e na Mi Box.
 - PRÓXIMO: letra das músicas ou "Tocar a seguir".
+
+### 25/12/2026 - versão 3.1: som da agulha
+- O Igor achou o som da agulha estridente, parecido com chiado. Era ruído em volta de 1900 Hz; virou uma batida grave e macia (210 a 95 Hz, com um pouco de 330 Hz para aparecer no alto-falante do celular). Dá para desligar em Ajustes, "Som da agulha".

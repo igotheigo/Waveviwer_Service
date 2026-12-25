@@ -135,13 +135,24 @@ class Som extends EventTarget {
 }
 export const som = new Som();
 
-/* o encostar da agulha: um chiado curtinho, no mesmo quadro em que ela toca o disco */
-let ac;
+/* o encostar da agulha: um "tum" grave e macio (corpo que desce de 210 para 95 Hz, madeira em 330 Hz), sem chiado. O 330 e o que o alto-falante do celular consegue mostrar */
+let ac = null, batida = null;
+export function ondaAgulha(taxa) {
+  const n = Math.floor(taxa * 0.34), d = new Float32Array(n); let fase = 0, pico = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / taxa, entra = t < 0.006 ? 0.5 - 0.5 * Math.cos(Math.PI * t / 0.006) : 1, sai = Math.min(1, (n - 1 - i) / (taxa * 0.04));
+    fase += 2 * Math.PI * (95 + 115 * Math.exp(-t / 0.03)) / taxa;
+    d[i] = entra * sai * (Math.sin(fase) * Math.exp(-t / 0.075) + 0.38 * Math.sin(2 * fase) * Math.exp(-t / 0.045) + 0.3 * Math.sin(2 * Math.PI * 330 * t) * Math.exp(-t / 0.028));
+    pico = Math.max(pico, Math.abs(d[i]));
+  }
+  for (let i = 0; i < n; i++) d[i] /= pico;
+  return d;
+}
 export function agulha() {
   try {
-    ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const n = Math.floor(ac.sampleRate * 0.22), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-i / n) * 10) * 0.3 + (Math.random() > 0.9975 ? (Math.random() - 0.5) * 0.9 : 0) * (1 - i / n);
-    const s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.5; g.gain.value = 0.3 * som.vol; s.connect(f).connect(g).connect(ac.destination); s.start();
+    ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume();
+    if (!batida) { const d = ondaAgulha(ac.sampleRate); batida = ac.createBuffer(1, d.length, ac.sampleRate); batida.copyToChannel(d, 0); }
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = batida; g.gain.value = 0.5 * som.vol; s.connect(g).connect(ac.destination); s.start();
   } catch { /* sem som de agulha */ }
 }
 export const prepararAgulha = () => { try { ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* sem som de agulha */ } };

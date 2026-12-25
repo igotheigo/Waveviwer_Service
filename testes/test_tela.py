@@ -88,6 +88,8 @@ with sync_playwright() as p:
     pg.wait_for_function("wv.som.tocando", timeout=15000)
     e = est()
     ver("a musica entra com a agulha no disco", e["disco"] and e["m"] == "album" and e["h"] == "#/tocando", e)
+    g = pg.evaluate("""async()=>{const {ondaAgulha}=await import('/js/som.js'),d=ondaAgulha(48000); const e=(a,b)=>{let s=0; for(let f=a;f<b;f+=20){let x=0,y=0; for(let i=0;i<d.length;i++){x+=d[i]*Math.cos(2*Math.PI*f*i/48000); y+=d[i]*Math.sin(2*Math.PI*f*i/48000)} s+=x*x+y*y} return s}; const g=e(40,600), a=e(1000,8000); return [a/(a+g), Math.max(...d.map(Math.abs)), Math.abs(d[0]), Math.abs(d.at(-1))]}""")
+    ver("som da agulha e grave, sem chiado nem estalo", g[0] < .005 and .99 < g[1] <= 1.001 and g[2] < .001 and g[3] < .001, g)
     ver("no modo album nao existe botao de avancar", pg.locator("#tocador .proxima").is_hidden() and pg.locator("#tocador .anterior").is_visible())
     larga(pg, "toca-discos")
     foto(pg, "cel-toca")
