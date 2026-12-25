@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=9f11e9c650630522eae07288ede01c19c874fc99
+REV=94dceb95a20ca1ecf84f3257e8de6c0d29fd6815
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -57,30 +57,32 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 50416077e04edbeed5bed3addfe85facd75620dfaf64e02b631241affa729ae3  Dockerfile
-284de61d4ced671171c02794b3b85adc0a6b5997994e33c41cfc06aab81d0112  app.py
-c3f73e5fe890526e0c960f93b977f9bcaae1b945be008e1ca83956bb425a8935  biblioteca.py
+c10c8bd928249867d36dd369135995a695ba2ab253e224aa2299813b39379574  app.py
+f944597177ce2f4d5557f058ac0ae562c5f038e132a1f0496f6ab5d54f60fb1d  biblioteca.py
 b1dcf5da610f68132726a2bd562f90a2aaa3801add14fa4b6ec8f1b3d657ff32  cores.py
-59d89ddb5f3ee6e6cd055a1b6b8bf6968e2b867489e4d4c21d6e51a4a15aaff0  requirements.txt
+b6a42c74ee287cb015891e6b9514e87ee2883338c78feec1c651d41cb5b7a869  requirements.txt
 85c501136b60466d35453b5a714700b2e8a573f0beea556ddde45b61b12582f3  static/css/base.css
-2af7cf19ff529f2f7bd24642222237fd3baa4e4895cab2b519ebbad8e192cbad  static/css/telas.css
+2aa2a20462e42394d221d7b139d071d296a33f05fc0cbba7a7a9ef7bb513d858  static/css/telas.css
 b4d84ee3195cc6dcaba52fc39a1f06f358bfff7fe3a9e5d5912bbe7300b89505  static/css/tocador.css
-35445a0af0320b3ff5a1467a554911a388faf1ef199bf3e9f6a295bce891662f  static/css/vitrola.css
+2be1560963c151114006c930977c60d4516020a5190071ef70e554ef58a46779  static/css/vitrola.css
 6a48b0e7516c27d8bdd7b69609447f6207a948153a7a21932549bc06e03bd9c8  static/icones/apple-180.png
 b6925bd718d65ecebc0100e8f09a06c16673f1d2594d755be7f2295ff4f1b660  static/icones/icone-192.png
 46a9b925c6ad7343e476a294c75300fd9c6fdb49e4d8ccce12378c744fb709b3  static/icones/icone-512.png
 0722eccd2aed167a6f738ef1cc329a6febaf7b73d8b7ef5b29bee37aab65012a  static/icones/icone-mascara-512.png
 ab8e623dfa87e4505acb7675e6ababdad4116bdeb53fcd8ff2cda514f9d38ab2  static/icones/icone.svg
-58e11cdd959a59ec42b282ae181aba75a00d8e3b2ba6709f1f41c7ec340c30f8  static/index.html
-912635b886b68634d57b3c16ea93db0c4fd8434ce6621b36101807fcabe27c1b  static/js/ajustes.js
-9a84e650f1f6958530d83010825fb3c91a5661a2f4cbdb086d96bf186c4d474d  static/js/app.js
-1237f1fe0a73a610b73998167992cf146ff20e0f5cc7fd570d0ff924df9b150f  static/js/gosto.js
+5e0ab9cf1e62d9e186cbfd81ae0f5dd80bb062247c126a0f36ef06d8717e4f47  static/index.html
+174731964742e11d9d725283006cc6b6a8e82c78f1c14263d72096467d44f784  static/js/ajustes.js
+bc39ebcc6ec911371c377b017b1e5fabaacb0017175d42aeced443e1bf1cc73d  static/js/app.js
+4ed1d3636b005960e40d4436649d9aada723d8e7adf4775bd9299d321c88ea8e  static/js/braco.js
+0d1ef571793f07ba8ee3432fcc74505ded1d4dd2bd03d15d56ea5b128ffac2a2  static/js/gosto.js
 099f4deedf5aabdefc9cc672179877d8760a265b00184ec250df98e59982677e  static/js/mola.js
-90b4e2e5e59d69c14144ece7deb29be8467824ac6dbca14bd264e1d6e67976e8  static/js/nucleo.js
-7106e62e7ae2f00cd09df88323a429ff98261e420b31acc3f7c768b1c3b6fb18  static/js/som.js
-3500f7f837d1a541230763c0ef44e64c4a785d34e828d7e44fdf7ccd4b5434ef  static/js/tocador.js
-42cda772fe503116cec60a98305c10ac8dea5c7d85a3848c2d2871b90e0e0bd0  static/js/vitrola.js
+85a7ff04189008424a17998dc45a0c255bc6fdcaf424827eae97403e8bc943dd  static/js/nucleo.js
+b92deef1fe370e71fecc63abc891520685693be2cc9811361731242e49d8d68f  static/js/playlists.js
+581b431e686387196203c0b820a0eee83ed61a610574917bbabede9d409b6ec8  static/js/som.js
+af7aba2dddee3c6edacd3aac6b760ae7b2191e585c76fb147fbfde5851e59cca  static/js/tocador.js
+da711ffd7b60accb93343b92ccb7c9e7070b0cd0ba806b326aadb2b143f0e774  static/js/vitrola.js
 f766bad3e3398c690024eee2d8840617f8e6cd7f841df7f31ff805b45d6fa194  static/manifest.webmanifest
-4e9c086f7f4cffda80a506af67028600f15d464fbf074ad7e7baa19ee770906c  static/sw.js
+83d3e030ddb06be3fa120dd538bf1a019d3070ac918cb95fe26a36e8f688da75  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
