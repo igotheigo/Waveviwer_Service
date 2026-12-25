@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=6d007e027b33e78f16ecb30a8046fa34cfe5b1fe
+REV=e0c4428f13f72211da834a05eae99eabe4d4d1c8
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -97,7 +97,7 @@ a78e2b78e9bc235cbe5cd9ea5f922592437d35f3a991efa8de7c6e223d1bf1c4  static/tv/inde
 f803e1af2c3e170b58eebb5ba4d9e8a3b44e605601bed866d0b6c95ea1409f3f  static/tv/painel.js
 d5b35dd3069f7ae223e90475d62c5cb2ddf2518e4cb864a45527d1a8476df72b  static/tv/telas.js
 60f6238380060f9acaef6b1888b81ab98589062cd65730599f46c9119f77f9e0  static/tv/tv.css
-17cb327387c825d2402b643237b75654c88326f29d4fa32c58748acf1a3e2da7  static/tv/vitrola.css
+2be6ff987630d781a66fb33b6e6355c6ebd237cdc3bf3ced7ad5616770288df4  static/tv/vitrola.css
 9afc409580625a069507160597a9001d35c03074238e26228b9be5f9b05c751c  static/tv/vitrola.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
