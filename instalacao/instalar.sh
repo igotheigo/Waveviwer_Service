@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=ee38bcae4975c9fe89dc7add4075823cc2ed618d
+REV=3891a0f2da7e01abe2a04cfa623fe55209e8ef88
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -57,8 +57,8 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 50416077e04edbeed5bed3addfe85facd75620dfaf64e02b631241affa729ae3  Dockerfile
-47bffd7967434ea067f9c1f22585719608f6df5e56da5f06ecef9f1b94c9c7e5  app.py
-87d927d342eb958b4053bcaa7a2696ac77d6594e544b091a6f47ed9cd16fd9b6  biblioteca.py
+d89bc842a84c9c5c4f3797a2a26cf0b7e4cae96f6e45632cadfeb65100179420  app.py
+c75779b2b720e03ad4ec7841a7f409f98eeb06705a3a69dd7f407107b5e83c2f  biblioteca.py
 b1dcf5da610f68132726a2bd562f90a2aaa3801add14fa4b6ec8f1b3d657ff32  cores.py
 59d89ddb5f3ee6e6cd055a1b6b8bf6968e2b867489e4d4c21d6e51a4a15aaff0  requirements.txt
 85c501136b60466d35453b5a714700b2e8a573f0beea556ddde45b61b12582f3  static/css/base.css
