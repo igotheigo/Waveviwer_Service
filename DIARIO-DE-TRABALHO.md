@@ -118,3 +118,6 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### 25/12/2026 - versão 5.2: na TV, o disco sai de dentro da capa
 - O Igor viu na TV o vinil saindo pela frente da capa; no celular ele sai de trás. Era a ordem das camadas: no ar, o disco ficava acima da capa. Agora a capa fica na frente, na entrada e também quando o disco volta para ela no fim do álbum, nas duas visões.
 - Comparado quadro a quadro com o celular. Há teste nas duas telas, que falha se a ordem voltar a ser a antiga.
+
+### 25/12/2026 - versão 5.3: menu de cima da TV
+- Na TV do Igor, a música tocando ficava por cima de "Ajustes": tinha lugar fixo, e a letra da Mi Box é mais larga que a daqui. Agora ela só usa o espaço que sobra ao lado do menu (há teste com letra mais larga).

@@ -372,6 +372,12 @@ def modo_tv(b, u, estado, ids):
     pg.wait_for_selector(".buscar .cartao:has-text('Compacto')", timeout=6000)
     ver("TV: buscar acha pelo nome", True)
     foto(pg, "tv-buscar")
+    # a musica tocando nao encosta no menu de cima, nem com letra mais larga (a da Mi Box e), nem com o foco crescido
+    folgas = pg.evaluate("""async()=>{ const g=document.querySelector('.aba.agora'), t=g.querySelector('span'), era=t.textContent, l=[]; if(g.hidden) return null; t.textContent='Midnight (2014 Remaster) com nome comprido';
+      const st=document.createElement('style'); document.head.append(st);
+      for(const ls of ['0','.06em','.1em']){ st.textContent='.aba{letter-spacing:'+ls+';transition:none!important}'; for(const a of [document.querySelector('.pilula .aba:last-child'),g]){ const ja=a.classList.contains('foco'); a.classList.add('foco'); const p=document.querySelector('.pilula .aba:last-child').getBoundingClientRect(), c=document.querySelector('.pilula').getBoundingClientRect(), r=g.getBoundingClientRect(); l.push([Math.round(r.left-Math.max(p.right,c.right)),Math.round(innerWidth-r.right),Math.round(r.width),Math.round(Math.abs((c.left+c.right)/2-innerWidth/2))]); if(!ja) a.classList.remove('foco'); } }
+      st.remove(); t.textContent=era; return l }""")
+    ver("TV: a musica tocando nao encosta no menu de cima", folgas and all(a >= 8 and b >= 30 and w >= 80 and m <= 1 for a, b, w, m in folgas), folgas)
     # nunca perder o foco: teclas ao acaso, sempre um item so, inteiro na tela
     pg.add_style_tag(content="*{transition:none!important;animation-duration:.01s!important}")
     ruins = []
