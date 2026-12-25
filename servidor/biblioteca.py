@@ -472,9 +472,9 @@ class Varredura:
         db.executemany("UPDATE albuns SET faixas_n=0 WHERE id=?", [(a,) for a in sem])
         # some de vez so depois de 60 dias fora do lugar: da tempo de religar um disco sem perder onde cada um parou
         velho = agora - 60 * 86400
-        # o que alguem favoritou, deu nota ou ouviu nunca some: se o arquivo voltar, volta tudo junto
+        # o que alguem favoritou, deu nota, pos em playlist ou ouviu nunca some: se o arquivo voltar, volta tudo junto
         marcado = "(SELECT CAST(alvo AS INTEGER) FROM favoritos WHERE tipo='%s' UNION SELECT CAST(alvo AS INTEGER) FROM notas WHERE tipo='%s')"
-        db.execute("DELETE FROM faixas WHERE sumiu>0 AND sumiu<? AND id NOT IN " + marcado % ("faixa", "faixa"), (velho,))
+        db.execute("DELETE FROM faixas WHERE sumiu>0 AND sumiu<? AND id NOT IN (SELECT faixa_id FROM playlist_faixas) AND id NOT IN " + marcado % ("faixa", "faixa"), (velho,))
         db.execute("DELETE FROM albuns WHERE faixas_n=0 AND id NOT IN (SELECT album_id FROM faixas WHERE album_id IS NOT NULL) AND id NOT IN (SELECT album_id FROM escutas) AND id NOT IN " + marcado % ("album", "album"))
         db.commit()
 

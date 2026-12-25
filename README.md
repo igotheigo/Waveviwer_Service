@@ -5,8 +5,9 @@ Serviço de música feito para ouvir **álbuns inteiros**, com um toca-discos na
 - **Ouvindo:** a primeira tela mostra, bem grande, o álbum em andamento e onde você parou. Os outros começados vêm logo abaixo.
 - **Ouvir álbum:** do começo ao fim. Dá para pausar e voltar, nunca avançar. Parou, fica guardado.
 - **Música solta:** tocar numa faixa toca só ela e segue o resto do álbum, com botão de pular. Não entra em Ouvindo.
-- **Toca-discos:** o disco sai da capa, deita no prato e a música entra quando a agulha encosta. Visão a 45 graus ou de cima, disco com a capa inteira ou vinil preto. O braço marca o andamento do álbum e pode ser arrastado.
-- **Favoritos:** álbum, música e artista, numa aba própria. As músicas favoritas tocam em ordem ou embaralhadas, cada uma com o disco dela, em troca rápida.
+- **Toca-discos:** o disco sai da capa, deita no prato e a música entra quando a agulha encosta. Visão a 45 graus ou de cima, disco com a capa inteira ou vinil preto, braço curvo ou reto. O braço marca o andamento do álbum e pode ser arrastado.
+- **Playlists:** três fixas, que não se apagam (Favoritos, Avaliadas e Mais ouvidas), e as que a pessoa cria: música ou álbum inteiro, ordem arrumada com o dedo, foto na capa, compartilhar com as outras contas. Cada música toca com o disco dela, em troca rápida, e a playlist lembra onde parou.
+- **Favoritos:** álbum, música e artista, dentro de Playlists.
 - **Notas:** 5 estrelas com meia, para álbum e para música. O app pergunta a nota quando o álbum termina e mostra ao lado a média das músicas. Só a própria pessoa vê.
 - **Qualidade à vista:** formato (FLAC, MP3, M4A...), bits, kHz ou kbps, e aviso de Hi-Res.
 

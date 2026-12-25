@@ -10,6 +10,7 @@ const guarda = (tipo, id, x) => { if ('favorito' in x) favs.set(chave(tipo, id),
 export function aprenderAlbum(a) { guarda('album', a.id, a); for (const f of a.lista) guarda('faixa', f.id, f); favs.set(chave('artista', a.ordem), a.artista_favorito); }
 export function aprenderBiblioteca(d) { for (const a of d.albuns) guarda('album', a.id, a); for (const k of [...favs.keys()]) if (k.startsWith('artista:')) favs.delete(k); for (const k of d.artistas) favs.set(chave('artista', k), true); }
 export function aprenderFavoritos(d) { for (const a of d.albuns) guarda('album', a.id, { ...a, favorito: true }); for (const f of d.faixas) guarda('faixa', f.id, f); for (const a of d.artistas) favs.set(chave('artista', a.chave), a.quando); }
+export function aprenderFaixas(l) { for (const f of l) guarda('faixa', f.id, f); }
 export function esquecerGosto() { favs.clear(); notas.clear(); }
 
 let fila = Promise.resolve();

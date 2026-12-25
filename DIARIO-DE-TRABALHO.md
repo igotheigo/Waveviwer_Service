@@ -14,7 +14,8 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 
 ### Secundários
 - [x] Favoritos e notas (versão 2)
-- [ ] Playlists e fila
+- [x] Playlists (versão 3)
+- [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
 - [ ] Letra das músicas
 
 ### Decisões dele
@@ -24,13 +25,20 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 4. Cor puxada da capa; o resto do app em claro ou escuro.
 5. Depois do primário: playlists e fila, letra das músicas, favoritos e nota do álbum. (Mandar para o Mídias ficou de fora.)
 6. Código no repositório público `Waveviwer_Service`.
-
 7. (25/12) As duas visões e os dois discos são definitivos: quem usa escolhe.
 8. Favorito: álbum, música e artista. Aba própria embaixo. Artista favorito só aparece na aba, sem aviso nem sugestão.
 9. Nota: 5 estrelas com meia, para álbum e música. Pergunta no fim do álbum e muda quando quiser. Média das músicas ao lado. Nota nova substitui a antiga. Sem comentário. Só a própria pessoa vê.
 10. Músicas favoritas: botões "Tocar" (da favoritada mais nova para a mais antiga) e "Embaralhar". O disco troca rápido, em cerca de 1 segundo.
 
+11. A aba Favoritos virou Playlists. Fixas que não se apagam: Favoritos (com as três partes de antes), Avaliadas (músicas e álbuns, da maior nota para a menor) e Mais ouvidas.
+12. Playlist é privada, com opção de compartilhar: os outros só ouvem. Capa em mosaico, com opção de foto. Lembra onde parou, com botão Continuar nela; a tela Ouvindo segue só para álbuns.
+13. Braço curvo e braço reto, à escolha nos Ajustes.
+
 ## Escolhas do Claude (fáceis de mudar)
+- Uma música entra uma vez só em cada playlist.
+- Embaralhar não guarda onde parou.
+- "Mais ouvidas" conta quando metade da música (ou 4 minutos) tocou de verdade; mostra as 100 primeiras.
+- Playlist compartilhada pode ser copiada por quem ouve.
 - Tocar numa música dentro de Favoritos segue a lista de favoritas a partir dela, não o álbum.
 - Nas favoritas, o braço vai para o trecho que a música ocupa no disco de verdade e só anda dentro dele.
 - Tocar na mesma nota tira a nota (com Desfazer). Dá para deslizar o dedo nas estrelas.
@@ -54,4 +62,10 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Aba Favoritos, corações, estrelas, nota no fim do álbum, média, ordem "Pela sua nota", modo `lista` e troca rápida de disco.
 - Achado nos testes: na folha da música as estrelas apareciam, mas a área de toque tinha largura zero (porcentagem dentro de caixa que se ajusta ao conteúdo).
 - NÃO verificado em aparelho real: o mesmo da versão 1, mais a troca rápida no Moto G56.
-- PRÓXIMO: Igor instalar ou atualizar pelo mesmo bloco. Depois playlists e fila (o modo `lista` já serve de base) e letra.
+
+### 25/12/2026 - versão 3: braço novo, giro sem corte, playlists
+- O Igor instalou e usou no celular (versão 2 no ar). Relatou o corte no giro do disco na tela Ouvindo e achou o braço feio.
+- Corte: a cada 10 s o app gravava o lugar e redesenhava a tela inteira, e o giro recomeçava. Agora só os números mudam (há teste que mede o ângulo).
+- Braço, agulha e contrapeso refeitos em WebGL. Achado: a sombra redesenhava o modelo inteiro 40 vezes; passou a usar uma cópia simples do modelo, e há um modo leve automático para aparelho que não dá conta.
+- NÃO verificado em aparelho real: fluidez do braço novo no Moto G56 e na Mi Box.
+- PRÓXIMO: letra das músicas ou "Tocar a seguir".

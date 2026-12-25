@@ -192,6 +192,68 @@ ver("nota zero tira a nota", det("Maré Baixa")["lista"][1]["nota"] == 0)
 al2 = {a["nome"]: a for a in c.get("/api/albuns").json["albuns"]}
 ver("biblioteca traz nota e favorito", al2["Maré Baixa"]["nota"] == 3 and al2["Maré Baixa"]["favorito"] and not al2["Olaria"]["favorito"] and c.get("/api/albuns").json["artistas"] == ["os insones"])
 
+# ---- playlists
+pl = lambda q, m, r="", **k: getattr(q, m)("/api/playlists" + r, json=k, headers=H)  # noqa: E731
+v = c.get("/api/playlists").json
+ver("as tres fixas sempre existem", [(p["id"], p["nome"]) for p in v["fixas"]] == [("favoritos", "Favoritos"), ("avaliadas", "Avaliadas"), ("mais-ouvidas", "Mais ouvidas")] and v["minhas"] == [] and v["fixas"][0]["n"] == 4, v["fixas"])
+ver("fixa nao se apaga nem se muda", all(getattr(c, m)("/api/playlists/favoritos", json={"nome": "x"}, headers=H).status_code in (404, 405) for m in ("delete", "patch")))
+r = pl(c, "post", nome="  Noite   de  chuva ", faixas=[fs[0]["id"], fs[1]["id"], fs[0]["id"]])
+P = r.json["id"]
+ver("criar ja com musicas, sem repetir", r.status_code == 201 and r.json["nome"] == "Noite de chuva" and r.json["novas"] == 2, r.json)
+ver("nome invalido", all(pl(c, "post", nome=n).status_code == 400 for n in ("", "   ", "a" * 81, None, 5)))
+r = pl(c, "post", "/%d/faixas" % P, album=mb["id"]).json
+ver("por album inteiro", len(r["novas"]) == 5 and r["ja"] == 0, r)
+r = pl(c, "post", "/%d/faixas" % P, faixas=[fs[1]["id"], fs[4]["id"]]).json
+ver("o que ja esta nao entra de novo", r["novas"] == [fs[4]["id"]] and r["ja"] == 1, r)
+ver("musica que nao existe", pl(c, "post", "/%d/faixas" % P, faixas=[99999]).status_code == 404 and pl(c, "post", "/%d/faixas" % P, faixas="1").status_code == 400)
+d = c.get("/api/playlists/%d" % P).json
+idsp = [f["id"] for f in d["faixas"]]
+ver("na ordem em que entrou, com o disco de cada uma", idsp == [fs[0]["id"], fs[1]["id"]] + [f["id"] for f in mb["lista"]] + [fs[4]["id"]] and str(mb["id"]) in d["discos"] and d["faixas"][3]["de"] > 0 and d["n"] == 8 and len(d["capas"]) == 2, idsp)
+nova = idsp[::-1]
+ver("mudar a ordem", pl(c, "patch", "/%d" % P, ordem=nova).status_code == 200 and [f["id"] for f in c.get("/api/playlists/%d" % P).json["faixas"]] == nova)
+ver("ordem torta nao entra", all(pl(c, "patch", "/%d" % P, ordem=o).status_code == 409 for o in (nova + [f["id"]], nova[:1] * 2, "x", [True])) and [f["id"] for f in c.get("/api/playlists/%d" % P).json["faixas"]] == nova)
+pl(c, "delete", "/%d/faixas" % P, faixas=[nova[0]])
+ver("tirar musica", [f["id"] for f in c.get("/api/playlists/%d" % P).json["faixas"]] == nova[1:])
+ver("privada: a outra conta nem sabe que existe", ana.get("/api/playlists/%d" % P).status_code == 404 and ana.get("/api/playlists").json["outras"] == [] and pl(ana, "delete", "/%d" % P).status_code == 404 and pl(ana, "patch", "/%d" % P, nome="x").status_code == 404)
+pl(c, "patch", "/%d" % P, publica=True, nome="Chuva")
+v = ana.get("/api/playlists").json["outras"]
+ver("compartilhada: a outra ve de quem e e ouve", [(p["nome"], p["dono"], p["minha"]) for p in v] == [("Chuva", "igor", False)] and len(ana.get("/api/playlists/%d" % P).json["faixas"]) == 7, v)
+ver("mas nao mexe", all(x.status_code == 403 for x in (pl(ana, "patch", "/%d" % P, nome="x"), pl(ana, "delete", "/%d" % P), pl(ana, "post", "/%d/faixas" % P, faixas=[fs[0]["id"]]), pl(ana, "delete", "/%d/faixas" % P, faixas=[nova[1]]), ana.put("/api/playlists/%d/foto" % P, data=b"x", headers=H))))
+ver("coracao e nota na lista sao de quem olha", not any(f["favorito"] or f["nota"] for f in ana.get("/api/playlists/%d" % P).json["faixas"]) and any(f["favorito"] for f in c.get("/api/playlists/%d" % P).json["faixas"]))
+onde = lambda q, k, **j: q.put("/api/onde/%s" % k, json=j, headers=H)  # noqa: E731
+onde(c, P, faixa=nova[2], pos=3.5)
+onde(ana, P, faixa=nova[4], pos=1)
+onde(c, "favoritos", faixa=fs[2]["id"], pos=2)
+ver("cada um tem o proprio lugar na lista", c.get("/api/playlists/%d" % P).json["onde"] == {"faixa": nova[2], "pos": 3.5} and ana.get("/api/playlists/%d" % P).json["onde"]["faixa"] == nova[4] and c.get("/api/favoritos").json["onde"]["pos"] == 2)
+onde(c, P)
+ver("chegou ao fim: esquece o lugar", c.get("/api/playlists/%d" % P).json["onde"] is None)
+ver("lugar invalido", onde(c, "xx", faixa=1, pos=0).status_code == 404 and onde(c, P, faixa=1, pos=-1).status_code == 400 and onde(c, 9999, faixa=1, pos=0).status_code == 404)
+im = Image.new("RGB", (3000, 1500), "#208040")
+ex = Image.Exif()
+ex[0x0110] = "Celular Secreto"
+bio = io.BytesIO()
+im.save(bio, "JPEG", exif=ex, quality=95)
+r = c.put("/api/playlists/%d/foto" % P, data=bio.getvalue() + b"\0" * 200000, headers=H)
+g1 = c.get("/capas/%s-g.jpg" % r.json.get("foto", "x"))
+ver("foto propria: aceita, reduz e limpa os dados da camera", r.status_code == 200 and Image.open(io.BytesIO(g1.data)).size == (1200, 600) and b"Celular Secreto" not in g1.data and c.get("/api/playlists/%d" % P).json["cores"]["fundo"], r.json)
+ver("foto que nao e imagem", c.put("/api/playlists/%d/foto" % P, data=b"<svg onload=alert(1)>", headers=H).status_code == 400)
+ver("foto grande demais", c.put("/api/playlists/%d/foto" % P, data=b"x" * (13 * 1024 * 1024), headers=H).status_code == 413)
+ver("os outros pedidos continuam com limite pequeno", c.post("/api/playlists", data=b"x" * 100000, headers=dict(H, **{"Content-Type": "application/json"})).status_code in (400, 413))
+c.delete("/api/playlists/%d/foto" % P, headers=H)
+ver("tirar a foto volta para o mosaico", c.get("/api/playlists/%d" % P).json["foto"] == "")
+nota(c, "faixa", fs[1]["id"], 2)
+nota(c, "faixa", fs[3]["id"], 5)
+v = c.get("/api/avaliadas").json
+ver("avaliadas: da maior nota para a menor, musicas e albuns", [f["nota"] for f in v["faixas"]] == [5, 2] and [(a["nome"], a["nota"]) for a in v["albuns"]] == [("Maré Baixa", 3)], ([f["nota"] for f in v["faixas"]], v["albuns"]))
+for i, k in ((0, 1), (1, 3), (2, 2)):
+    for _ in range(k):
+        c.post("/api/tocadas", json={"faixa": fs[i]["id"]}, headers=H)
+v = c.get("/api/mais-ouvidas").json["faixas"]
+ver("mais ouvidas em ordem", [(f["nome"], f["vezes"]) for f in v] == [(fs[1]["nome"], 3), (fs[2]["nome"], 2), (fs[0]["nome"], 1)] and ana.get("/api/mais-ouvidas").json["faixas"] == [] and c.post("/api/tocadas", json={"faixa": 99999}, headers=H).status_code == 404)
+ver("sem entrar nao ve playlist", all(cli().get(x).status_code == 401 for x in ("/api/playlists", "/api/playlists/%d" % P, "/api/avaliadas", "/api/mais-ouvidas")))
+P2 = pl(c, "post", nome="Some junto", faixas=[det("Cidade Submersa")["lista"][2]["id"]]).json["id"]
+PA = pl(ana, "post", nome="Da Ana", faixas=[fs[0]["id"]]).json["id"]
+
 # ---- mudancas na pasta
 ids = {n: a["id"] for n, a in L.items()}
 e = varre()
@@ -226,11 +288,13 @@ k = sqlite3.connect(str(T / "data/waveviwer.db"))
 k.execute("UPDATE faixas SET sumiu=? WHERE sumiu>0", (time.time() - 70 * 86400,))
 k.commit()
 varre()
-ver("limpeza guarda so o que tem nota", [r[0] for r in k.execute("SELECT id FROM faixas WHERE sumiu>0")] == [cid["lista"][0]["id"]])
+ver("limpeza guarda o que tem nota e o que esta em playlist", [r[0] for r in k.execute("SELECT id FROM faixas WHERE sumiu>0 ORDER BY id")] == sorted([cid["lista"][0]["id"], cid["lista"][2]["id"]]))
+ver("musica que sumiu some da playlist sem quebrar", c.get("/api/playlists/%d" % P2).json["n"] == 0 and c.get("/api/playlists/%d" % P2).json["faixas"] == [])
 k.close()
 shutil.move(str(T / "fora"), str(M / "Lina Prado"))
 varre()
 volta = c.get("/api/albuns/%d" % ids["Cidade Submersa"])
+ver("e volta para a playlist", c.get("/api/playlists/%d" % P2).json["n"] == 1)
 ver("voltou com a nota", volta.status_code == 200 and volta.json["lista"][0]["nota"] == 5 and len(volta.json["lista"]) == 4, volta.json)
 os.rename(M, T / "desmontada")
 M.mkdir()
@@ -292,6 +356,7 @@ varre()
 [t.join() for t in ts]
 ver("seis aparelhos gravando durante a varredura", not erros, erros[:3])
 ver("ADM apaga conta e tudo dela", c.delete("/api/admin/users/2", json={"confirm": "ana"}, headers=H).json["ok"] and ana.get("/api/lobby").status_code == 401)
+ver("playlists da conta apagada somem", c.get("/api/playlists/%d" % PA).status_code == 404 and pl(c, "delete", "/%d" % P).status_code == 200 and c.get("/api/playlists/%d" % P).status_code == 404)
 i = c.get("/api/admin/biblioteca").json
 ver("resumo da biblioteca", i["albuns"] == 9 and i["niveis"]["hires"] == 1 and i["faixas"] == 34, {k: i[k] for k in ("albuns", "faixas", "niveis")})
 shutil.rmtree(T)

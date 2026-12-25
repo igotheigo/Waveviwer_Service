@@ -40,14 +40,15 @@ class Som extends EventTarget {
   liberar() { if (this.livre) return; this.livre = true; for (const a of this.els) if (!a.src) { a.src = MUDO; const p = a.play(); if (p) p.then(() => { if (a.src === MUDO) a.pause(); }).catch(() => { this.livre = false; }); } }
 
   /* deixa pronto (carregando), sem tocar: quem manda tocar e a agulha */
-  preparar(album, modo, i = 0, pos = 0, longe = 0) {
+  preparar(album, modo, i = 0, pos = 0, longe = 0, lugar = null) {         // lugar: em qual lista guardar onde parou (null = nao guardar)
     if (this.album) this.salvar();
     this.querTocar = false; this.tocando = false; this.els.forEach((a) => a.pause());
     let s = 0; this.antes = album.lista.map((f) => { const x = s; s += f.duracao; return x; }); this.total = s;
-    Object.assign(this, { album, modo, i, falhas: 0, salvoEm: 0, esperando: false, recomeca: modo === 'album' && !longe && !pos }); this.longe = modo === 'album' ? Math.max(longe, this.antes[i] + pos) : 0;
-    this.carregar(pos); this.muda(); if (modo === 'album') this.salvar();
+    Object.assign(this, { album, modo, i, lugar, falhas: 0, salvoEm: 0, esperando: false, recomeca: modo === 'album' && !longe && !pos }); this.longe = modo === 'album' ? Math.max(longe, this.antes[i] + pos) : 0;
+    this.carregar(pos); this.muda(); if (modo === 'album' || lugar) this.salvar();
   }
   carregar(pos = 0) {
+    this.ouviu = 0; this.contou = false; this.antesPos = null;
     const u = url(this.faixa), pronto = this.b.dataset?.u === u;
     if (pronto) this.k = 1 - this.k;
     const a = this.a; if (!pronto || a.error) { a.src = u; a.dataset.u = u; a.load(); } a.volume = this.vol;
@@ -79,16 +80,21 @@ class Som extends EventTarget {
   proxima() { if (this.modo === 'album') return; if (this.i < this.album.lista.length - 1) this.irFaixa(this.i + 1); }
 
   andou() {
-    if (this.pendente != null) return; const n = this.noAlbum; if (this.modo === 'album' && this.querTocar && n > this.longe) this.longe = Math.min(n, this.antes[this.i] + this.faixa.duracao);
+    if (this.pendente != null) return; const n = this.noAlbum; this.contar(); if (this.modo === 'album' && this.querTocar && n > this.longe) this.longe = Math.min(n, this.antes[this.i] + this.faixa.duracao);
     this.dispatchEvent(new Event('tempo'));
     if (this.querTocar && this.pos > 8) { const p = this.album.lista[this.i + 1]; if (p && this.b.dataset.u !== url(p)) { this.b.src = url(p); this.b.dataset.u = url(p); this.b.load(); } }   // adianta a proxima
     if (this.querTocar && Date.now() - (this.salvoEm || 0) > 10000) this.salvar();
+  }
+  /* mais ouvidas: vale quando metade da musica, ou 4 minutos, tocou de verdade (pular para o meio nao conta) */
+  contar() {
+    const p = this.a.currentTime, d = p - (this.antesPos ?? p); this.antesPos = p; if (this.contou || !this.querTocar || d <= 0 || d > 2.5) return; this.ouviu += d;
+    if (this.ouviu >= Math.min(240, this.faixa.duracao * 0.5)) { this.contou = true; api('POST', '/api/tocadas', { faixa: this.faixa.id }).catch(() => {}); }
   }
   acabouFaixa() {
     if (this.modo === 'album') this.longe = Math.max(this.longe, this.antes[this.i] + this.faixa.duracao);
     if (this.i < this.album.lista.length - 1) { this.i++; this.carregar(0); if (this.modo === 'lista') this.trocarDisco(1, true); else this.tocar(); this.muda(); this.salvar(); return; }
     this.querTocar = this.tocando = false; const fim = this.album, modo = this.modo;
-    if (modo === 'album') this.terminar(); this.muda(); this.dispatchEvent(new CustomEvent('fim', { detail: { album: fim, modo } }));
+    if (modo === 'album') this.terminar(); else if (this.lugar) { api('PUT', '/api/onde/' + this.lugar, {}).then(() => this.dispatchEvent(new Event('salvou'))).catch(() => {}); this.lugar = null; } this.muda(); this.dispatchEvent(new CustomEvent('fim', { detail: { album: fim, modo } }));
   }
   async terminar() {                           // o fim nao pode se perder: insiste se a rede cair bem na hora
     const aid = this.album.id, corpo = { faixa: this.faixa.id, pos: this.faixa.duracao, longe: this.total, terminou: true }; this.terminou = aid;
@@ -97,7 +103,8 @@ class Som extends EventTarget {
       catch (e) { if (k > 6 || (e.status && e.status < 500)) { aviso(e.message); return; } await espera(3000 * k); }
     }
   }
-  salvar(saindo = false) {                     // so o modo album fica guardado
+  salvar(saindo = false) {                     // o modo album guarda no lobby; uma lista, na propria lista
+    if (this.modo === 'lista' && this.lugar && this.album) { this.salvoEm = Date.now(); api('PUT', '/api/onde/' + this.lugar, { faixa: this.faixa.id, pos: this.pos }, saindo ? { keepalive: true } : {}).catch(() => {}); return; }
     if (this.modo !== 'album' || !this.album || this.terminou === this.album.id && !this.querTocar && this.longe >= this.total - 0.5) return;
     this.terminou = null; this.salvoEm = Date.now(); const corpo = { faixa: this.faixa.id, pos: this.pos, longe: this.longe, ...(this.recomeca ? { recomeca: true } : {}) }; this.recomeca = false;
     api('PUT', '/api/escutas/' + this.album.id, corpo, saindo ? { keepalive: true } : {}).then(() => this.dispatchEvent(new Event('salvou'))).catch(() => { this.salvoEm = Date.now() - 6000; if (corpo.recomeca) this.recomeca = true; });

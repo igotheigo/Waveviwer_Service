@@ -26,7 +26,9 @@ from biblioteca import MIME, NATIVO, sem_acento
 
 HERE = Path(__file__).resolve().parent
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
-OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real")}
+OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real"), "braco": ("curvo", "reto")}
+FIXAS = {"favoritos": "Favoritos", "avaliadas": "Avaliadas", "mais-ouvidas": "Mais ouvidas"}      # sempre existem e nao se apagam
+MAX_FOTO = 12 * 1024 * 1024
 CHAVES = ("reduz_movimento", "reduz_transparencia", "som_agulha")
 LIMITE_CONVERTIDAS = 4 * 1024 ** 3
 SCHEMA = """
@@ -55,6 +57,14 @@ CREATE TABLE IF NOT EXISTS escutas(
 CREATE TABLE IF NOT EXISTS favoritos(user_id INTEGER NOT NULL, tipo TEXT NOT NULL, alvo TEXT NOT NULL, quando REAL NOT NULL, PRIMARY KEY(user_id, tipo, alvo));
 -- nota em meias estrelas: 1 = meia, 10 = cinco
 CREATE TABLE IF NOT EXISTS notas(user_id INTEGER NOT NULL, tipo TEXT NOT NULL, alvo TEXT NOT NULL, nota INTEGER NOT NULL, quando REAL NOT NULL, PRIMARY KEY(user_id, tipo, alvo));
+-- playlists: cada uma tem dono; "publica" deixa as outras contas ouvirem (so o dono muda). Uma musica entra uma vez so.
+CREATE TABLE IF NOT EXISTS playlists(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, nome TEXT NOT NULL, foto TEXT NOT NULL DEFAULT '', cores TEXT NOT NULL DEFAULT '', publica INTEGER NOT NULL DEFAULT 0,
+  criada REAL NOT NULL, mexeu REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS playlist_faixas(playlist_id INTEGER NOT NULL, faixa_id INTEGER NOT NULL, ordem INTEGER NOT NULL, quando REAL NOT NULL, PRIMARY KEY(playlist_id, faixa_id));
+-- onde cada pessoa parou numa lista. chave = id da playlist ou o nome de uma fixa
+CREATE TABLE IF NOT EXISTS playlist_onde(user_id INTEGER NOT NULL, chave TEXT NOT NULL, faixa_id INTEGER NOT NULL, pos REAL NOT NULL, mexeu REAL NOT NULL, PRIMARY KEY(user_id, chave));
+CREATE TABLE IF NOT EXISTS tocadas(user_id INTEGER NOT NULL, faixa_id INTEGER NOT NULL, vezes INTEGER NOT NULL, ultima REAL NOT NULL, PRIMARY KEY(user_id, faixa_id));
 CREATE TABLE IF NOT EXISTS ouvidos(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, album_id INTEGER NOT NULL, comecou REAL NOT NULL, quando REAL NOT NULL);
 """
 
@@ -334,7 +344,8 @@ def create_app(config=None):
             abort(400, "Você não pode apagar a sua própria conta.")
         if corpo().get("confirm") != u["username"]:
             abort(400, "Digite o nome do usuário para confirmar.")
-        for t in ("escutas", "ouvidos", "favoritos", "notas"):
+        db().execute("DELETE FROM playlist_faixas WHERE playlist_id IN (SELECT id FROM playlists WHERE user_id=?)", (uid,))
+        for t in ("escutas", "ouvidos", "favoritos", "notas", "playlists", "playlist_onde", "tocadas"):
             db().execute("DELETE FROM %s WHERE user_id=?" % t, (uid,))
         db().execute("DELETE FROM users WHERE id=?", (uid,))
         db().commit()
@@ -478,16 +489,10 @@ def create_app(config=None):
         db().commit()
         return jsonify({"nota": n})
 
-    @app.get("/api/favoritos")
-    def favoritos():
-        u, b = preciso(), db()
-        uid = u["id"]
-        na, nf = gosto(uid, "album")[1], gosto(uid, "faixa")[1]
-        als = [dict(cartao(a), quando=a["quando"], nota=na.get(str(a["id"]), 0)) for a in
-               b.execute("SELECT %s, v.quando FROM favoritos v JOIN albuns a ON a.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='album' AND a.faixas_n>0 ORDER BY v.quando DESC" % CARTAO, (uid,))]
-        linhas = b.execute("SELECT f.*, v.quando FROM favoritos v JOIN faixas f ON f.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='faixa' AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.quando DESC LIMIT 3000", (uid,)).fetchall()
-        discos, cortes = {}, {}
-        for i in {f["album_id"] for f in linhas}:              # onde cada musica fica no disco dela: o toca-discos poe o braco no lugar certo
+    def com_disco(linhas, uid):
+        """Faixas de varios albuns, cada uma com o lugar que ocupa no disco dela: o toca-discos poe o braco no lugar certo."""
+        b, (ff, nf), discos, cortes = db(), gosto(uid, "faixa"), {}, {}
+        for i in {f["album_id"] for f in linhas}:
             a = b.execute("SELECT %s FROM albuns a WHERE a.id=?" % CARTAO, (i,)).fetchone()
             soma, lugar, total = 0.0, {}, max(a["duracao"], 0.001)
             for x in b.execute("SELECT id, duracao FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (i,)):
@@ -495,13 +500,226 @@ def create_app(config=None):
                 soma += x["duracao"]
             discos[i] = dict(cartao(a), cortes=sorted(q[0] for q in lugar.values())[1:])
             cortes[i] = lugar
-        fxs = [dict(faixa_json(f), quando=f["quando"], favorito=True, nota=nf.get(str(f["id"]), 0), album=f["album_id"], de=cortes[f["album_id"]][f["id"]][0], ate=cortes[f["album_id"]][f["id"]][1]) for f in linhas]
+        return [dict(faixa_json(f), favorito=str(f["id"]) in ff, nota=nf.get(str(f["id"]), 0), album=f["album_id"], de=cortes[f["album_id"]][f["id"]][0], ate=cortes[f["album_id"]][f["id"]][1]) for f in linhas], discos
+
+    def parou_na_lista(uid, chave):
+        r = db().execute("SELECT faixa_id, pos FROM playlist_onde WHERE user_id=? AND chave=?", (uid, str(chave))).fetchone()
+        return {"faixa": r["faixa_id"], "pos": r["pos"]} if r else None
+
+    @app.get("/api/favoritos")
+    def favoritos():
+        u, b = preciso(), db()
+        uid = u["id"]
+        na = gosto(uid, "album")[1]
+        als = [dict(cartao(a), quando=a["quando"], nota=na.get(str(a["id"]), 0)) for a in
+               b.execute("SELECT %s, v.quando FROM favoritos v JOIN albuns a ON a.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='album' AND a.faixas_n>0 ORDER BY v.quando DESC" % CARTAO, (uid,))]
+        linhas = b.execute("SELECT f.*, v.quando FROM favoritos v JOIN faixas f ON f.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='faixa' AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.quando DESC LIMIT 3000", (uid,)).fetchall()
+        fxs, discos = com_disco(linhas, uid)
+        for f, x in zip(fxs, linhas):
+            f["quando"] = x["quando"]
         arts = []
         for v in b.execute("SELECT alvo, quando FROM favoritos WHERE user_id=? AND tipo='artista' ORDER BY quando DESC", (uid,)).fetchall():
             m = b.execute("SELECT %s FROM albuns a WHERE a.ordem=? AND a.faixas_n>0 ORDER BY a.capa='' , a.ano DESC, a.id" % CARTAO, (v["alvo"],)).fetchall()
             if m:
                 arts.append({"nome": m[0]["artista"], "chave": v["alvo"], "quando": v["quando"], "albuns": len(m), "disco": cartao(m[0])})
-        return jsonify({"albuns": als, "faixas": fxs, "discos": discos, "artistas": arts})
+        return jsonify({"albuns": als, "faixas": fxs, "discos": discos, "artistas": arts, "onde": parou_na_lista(uid, "favoritos")})
+
+    # ---------------- playlists
+    SQL_AVALIADAS = "SELECT f.*, v.nota FROM notas v JOIN faixas f ON f.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='faixa' AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.nota DESC, v.quando DESC LIMIT 3000"
+    SQL_MAIS = "SELECT f.*, v.vezes FROM tocadas v JOIN faixas f ON f.id=v.faixa_id WHERE v.user_id=? AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.vezes DESC, v.ultima DESC LIMIT 100"
+    SQL_PLAYLIST = "SELECT f.*, v.quando FROM playlist_faixas v JOIN faixas f ON f.id=v.faixa_id WHERE v.playlist_id=? AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.ordem, v.quando"
+
+    def capas_de(sql, args):
+        """Ate 4 capas diferentes, na ordem da lista: viram o mosaico."""
+        r = []
+        for x in db().execute("SELECT DISTINCT q.album_id FROM (%s) q LIMIT 40" % sql, args).fetchall():
+            a = db().execute("SELECT a.id, a.nome, a.capa, a.cores FROM albuns a WHERE a.id=?", (x["album_id"],)).fetchone()
+            if a and (a["capa"] or "-", a["nome"]) not in [(y["capa"] or "-", y["nome"]) for y in r]:
+                r.append({"nome": a["nome"], "capa": a["capa"], "cores": json.loads(a["cores"])})
+            if len(r) == 4:
+                break
+        return r
+
+    def resumo_playlist(p, uid):
+        n = db().execute("SELECT COUNT(*) n, COALESCE(SUM(duracao),0) d FROM (%s)" % SQL_PLAYLIST, (p["id"],)).fetchone()
+        return {"id": p["id"], "nome": p["nome"], "foto": p["foto"], "cores": json.loads(p["cores"]) if p["cores"] else None, "publica": bool(p["publica"]), "minha": p["user_id"] == uid, "dono": p["dono"],
+                "n": n["n"], "duracao": n["d"], "capas": capas_de(SQL_PLAYLIST, (p["id"],))}
+
+    def a_playlist(pid, dono=True):
+        """A playlist, se a pessoa puder. dono=True: so quem criou. Playlist privada dos outros nao existe para quem nao e dono."""
+        u = preciso()
+        p = db().execute("SELECT p.*, u.username dono FROM playlists p JOIN users u ON u.id=p.user_id WHERE p.id=?", (pid,)).fetchone()
+        if p is None or (p["user_id"] != u["id"] and not p["publica"]):
+            abort(404, "Não achei essa playlist.")
+        if dono and p["user_id"] != u["id"]:
+            abort(403, "Só quem criou a playlist pode mudar.")
+        return u, p
+
+    def nome_playlist(v):
+        v = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f]", " ", v)).strip() if isinstance(v, str) else ""
+        if not 1 <= len(v) <= 80:
+            abort(400, "O nome da playlist precisa ter de 1 a 80 letras.")
+        return v
+
+    def por_faixas(pid, j):
+        """Aceita musicas soltas ou um album inteiro. O que ja esta na playlist nao entra de novo."""
+        b = db()
+        if "album" in j:
+            ids = [f["id"] for f in b.execute("SELECT id FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (j["album"],))] if isinstance(j["album"], int) else []
+        else:
+            ids = j.get("faixas")
+            if not isinstance(ids, list) or len(ids) > 2000 or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+                abort(400, "Pedido inválido.")
+            ids = [i for i in dict.fromkeys(ids) if b.execute("SELECT 1 FROM faixas WHERE id=?", (i,)).fetchone()]
+        if not ids:
+            abort(404, "Não achei essas músicas.")
+        ha = {x["faixa_id"] for x in b.execute("SELECT faixa_id FROM playlist_faixas WHERE playlist_id=?", (pid,))}
+        novas = [i for i in ids if i not in ha]
+        fim = b.execute("SELECT COALESCE(MAX(ordem),-1) m FROM playlist_faixas WHERE playlist_id=?", (pid,)).fetchone()["m"]
+        agora = time.time()
+        b.executemany("INSERT INTO playlist_faixas(playlist_id,faixa_id,ordem,quando) VALUES(?,?,?,?)", [(pid, i, fim + k, agora) for k, i in enumerate(novas, 1)])
+        b.execute("UPDATE playlists SET mexeu=? WHERE id=?", (agora, pid))
+        return novas, len(ids) - len(novas)
+
+    @app.get("/api/playlists")
+    def lista_playlists():
+        u, b = preciso(), db()
+        uid = u["id"]
+        nf = b.execute("SELECT COUNT(*) n FROM favoritos WHERE user_id=?", (uid,)).fetchone()["n"]
+        na = b.execute("SELECT COUNT(*) n FROM notas WHERE user_id=?", (uid,)).fetchone()["n"]
+        fav_sql = "SELECT f.album_id FROM favoritos v JOIN faixas f ON f.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='faixa' AND f.sumiu=0 AND f.album_id IS NOT NULL ORDER BY v.quando DESC"
+        fixas = [{"id": "favoritos", "n": nf, "capas": capas_de(fav_sql, (uid,))}, {"id": "avaliadas", "n": na, "capas": capas_de(SQL_AVALIADAS, (uid,))},
+                 {"id": "mais-ouvidas", "n": b.execute("SELECT COUNT(*) n FROM (%s)" % SQL_MAIS, (uid,)).fetchone()["n"], "capas": capas_de(SQL_MAIS, (uid,))}]
+        todas = [resumo_playlist(p, uid) for p in b.execute("SELECT p.*, u.username dono FROM playlists p JOIN users u ON u.id=p.user_id WHERE p.user_id=? OR (p.publica=1 AND u.active=1) ORDER BY p.mexeu DESC", (uid,)).fetchall()]
+        return jsonify({"fixas": [dict(f, nome=FIXAS[f["id"]]) for f in fixas], "minhas": [p for p in todas if p["minha"]], "outras": [p for p in todas if not p["minha"]]})
+
+    @app.post("/api/playlists")
+    def cria_playlist():
+        u, j, agora = preciso(), corpo(), time.time()
+        nome = nome_playlist(j.get("nome"))
+        if db().execute("SELECT COUNT(*) n FROM playlists WHERE user_id=?", (u["id"],)).fetchone()["n"] >= 500:
+            abort(400, "Você já tem 500 playlists.")
+        pid = db().execute("INSERT INTO playlists(user_id,nome,criada,mexeu) VALUES(?,?,?,?)", (u["id"], nome, agora, agora)).lastrowid
+        novas, _ = por_faixas(pid, j) if "faixas" in j or "album" in j else ([], 0)
+        db().commit()
+        return jsonify({"id": pid, "nome": nome, "novas": len(novas)}), 201
+
+    @app.get("/api/playlists/<int:pid>")
+    def ve_playlist(pid):
+        u, p = a_playlist(pid, dono=False)
+        fxs, discos = com_disco(db().execute(SQL_PLAYLIST, (pid,)).fetchall(), u["id"])
+        return jsonify(dict(resumo_playlist(p, u["id"]), faixas=fxs, discos=discos, onde=parou_na_lista(u["id"], pid)))
+
+    @app.patch("/api/playlists/<int:pid>")
+    def muda_playlist(pid):
+        _, p = a_playlist(pid)
+        j, b = corpo(), db()
+        with trava("playlist-%d" % pid):
+            if "nome" in j:
+                b.execute("UPDATE playlists SET nome=?, mexeu=? WHERE id=?", (nome_playlist(j["nome"]), time.time(), pid))
+            if "publica" in j:
+                b.execute("UPDATE playlists SET publica=? WHERE id=?", (int(j["publica"] is True), pid))
+            if "ordem" in j:                                   # a lista inteira na ordem nova; o que sumiu da pasta fica guardado no fim
+                tem = [x["faixa_id"] for x in b.execute("SELECT faixa_id FROM playlist_faixas WHERE playlist_id=? ORDER BY ordem, quando", (pid,))]
+                nova = j["ordem"]
+                if not isinstance(nova, list) or len(set(map(str, nova))) != len(nova) or any(isinstance(i, bool) or not isinstance(i, int) or i not in tem for i in nova):
+                    b.rollback()
+                    abort(409, "A playlist mudou em outro lugar. Abra de novo.")
+                postas = set(nova)
+                b.executemany("UPDATE playlist_faixas SET ordem=? WHERE playlist_id=? AND faixa_id=?", [(k, pid, i) for k, i in enumerate(nova + [i for i in tem if i not in postas])])
+            b.commit()
+        return jsonify({"ok": True})
+
+    @app.delete("/api/playlists/<int:pid>")
+    def apaga_playlist(pid):
+        a_playlist(pid)
+        for sql in ("DELETE FROM playlist_faixas WHERE playlist_id=?", "DELETE FROM playlists WHERE id=?"):
+            db().execute(sql, (pid,))
+        db().execute("DELETE FROM playlist_onde WHERE chave=?", (str(pid),))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/playlists/<int:pid>/faixas")
+    def poe_na_playlist(pid):
+        a_playlist(pid)
+        with trava("playlist-%d" % pid):
+            novas, ja = por_faixas(pid, corpo())
+            db().commit()
+        return jsonify({"novas": novas, "ja": ja})
+
+    @app.delete("/api/playlists/<int:pid>/faixas")
+    def tira_da_playlist(pid):
+        a_playlist(pid)
+        ids = corpo().get("faixas")
+        if not isinstance(ids, list) or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids):
+            abort(400, "Pedido inválido.")
+        db().executemany("DELETE FROM playlist_faixas WHERE playlist_id=? AND faixa_id=?", [(pid, i) for i in ids])
+        db().execute("UPDATE playlists SET mexeu=? WHERE id=?", (time.time(), pid))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.put("/api/playlists/<int:pid>/foto")
+    def foto_playlist(pid):
+        """A foto e refeita aqui (tamanho certo, sem os dados da camera, como o lugar onde foi tirada)."""
+        request.max_content_length = MAX_FOTO
+        a_playlist(pid)
+        try:
+            h, cor = biblioteca.salvar_capa(request.get_data(), capas)
+        except HTTPException:
+            raise
+        except Exception:
+            abort(400, "Não consegui abrir essa imagem.")
+        db().execute("UPDATE playlists SET foto=?, cores=?, mexeu=? WHERE id=?", (h, json.dumps(cor), time.time(), pid))
+        db().commit()
+        return jsonify({"foto": h, "cores": cor})
+
+    @app.delete("/api/playlists/<int:pid>/foto")
+    def tira_foto(pid):
+        a_playlist(pid)
+        db().execute("UPDATE playlists SET foto='', cores='' WHERE id=?", (pid,))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.get("/api/avaliadas")
+    def avaliadas():
+        u, b = preciso(), db()
+        fxs, discos = com_disco(b.execute(SQL_AVALIADAS, (u["id"],)).fetchall(), u["id"])
+        als = [dict(cartao(a), nota=a["nota"] / 2) for a in b.execute("SELECT %s, v.nota FROM notas v JOIN albuns a ON a.id=CAST(v.alvo AS INTEGER) WHERE v.user_id=? AND v.tipo='album' AND a.faixas_n>0 ORDER BY v.nota DESC, v.quando DESC" % CARTAO, (u["id"],))]
+        return jsonify({"faixas": fxs, "discos": discos, "albuns": als, "onde": parou_na_lista(u["id"], "avaliadas")})
+
+    @app.get("/api/mais-ouvidas")
+    def mais_ouvidas():
+        u = preciso()
+        linhas = db().execute(SQL_MAIS, (u["id"],)).fetchall()
+        fxs, discos = com_disco(linhas, u["id"])
+        return jsonify({"faixas": [dict(f, vezes=x["vezes"]) for f, x in zip(fxs, linhas)], "discos": discos, "onde": parou_na_lista(u["id"], "mais-ouvidas")})
+
+    @app.post("/api/tocadas")
+    def conta_tocada():
+        """O aparelho avisa quando metade da musica (ou 4 minutos) tocou de verdade."""
+        u, fid = preciso(), corpo().get("faixa")
+        if isinstance(fid, bool) or not isinstance(fid, int) or not db().execute("SELECT 1 FROM faixas WHERE id=?", (fid,)).fetchone():
+            abort(404, "Não achei essa música.")
+        db().execute("INSERT INTO tocadas(user_id,faixa_id,vezes,ultima) VALUES(?,?,1,?) ON CONFLICT(user_id,faixa_id) DO UPDATE SET vezes=vezes+1, ultima=excluded.ultima", (u["id"], fid, time.time()))
+        db().commit()
+        return jsonify({"ok": True})
+
+    @app.put("/api/onde/<chave>")
+    def guarda_onde(chave):
+        u, j = preciso(), corpo()
+        if chave not in FIXAS:
+            if not chave.isdigit():
+                abort(404, "Não achei essa playlist.")
+            a_playlist(int(chave), dono=False)
+        fid, pos = j.get("faixa"), j.get("pos", 0)
+        if fid is None:                                        # chegou ao fim: da proxima vez comeca do comeco
+            db().execute("DELETE FROM playlist_onde WHERE user_id=? AND chave=?", (u["id"], chave))
+        elif isinstance(fid, bool) or not isinstance(fid, int) or isinstance(pos, bool) or not isinstance(pos, (int, float)) or not 0 <= pos < 1e7 or not db().execute("SELECT 1 FROM faixas WHERE id=?", (fid,)).fetchone():
+            abort(400, "Posição inválida.")
+        else:
+            db().execute("INSERT INTO playlist_onde(user_id,chave,faixa_id,pos,mexeu) VALUES(?,?,?,?,?) ON CONFLICT(user_id,chave) DO UPDATE SET faixa_id=excluded.faixa_id, pos=excluded.pos, mexeu=excluded.mexeu", (u["id"], chave, fid, pos, time.time()))
+        db().commit()
+        return jsonify({"ok": True})
 
     @app.get("/capas/<nome>")
     def capa(nome):

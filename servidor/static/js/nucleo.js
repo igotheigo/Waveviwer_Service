@@ -41,6 +41,7 @@ escuro.addEventListener('change', aplicarPrefs);
 export const corDaBarra = (cor) => { $('meta[name=theme-color]').content = cor || (document.documentElement.dataset.tema === 'escuro' ? '#0d0d0f' : '#ffffff'); };
 
 /* ---------------- cores do album: pintam qualquer pedaco da tela */
+export function despinta(e) { e.removeAttribute('style'); e.classList.remove('pintado'); return e; }
 export function pinta(e, c) { for (const k of ['fundo', 'texto', 'texto2', 'forte', 'no_forte', 'corpo', 'corpo2', 'na_corpo']) e.style.setProperty('--' + k.replace('_', '-'), c[k]); e.style.setProperty('--ponta', c.forte); e.style.colorScheme = c.claro ? 'light' : 'dark'; e.classList.add('pintado'); return e; }
 export const urlCapa = (h, t = 'p') => `/capas/${h}-${t}.jpg`;
 /* sem capa: um desenho feito so das cores e do nome, igual em todo lugar */
@@ -50,6 +51,12 @@ export function capaSemImagem(a) {
 }
 export const srcCapa = (a, t = 'p') => (a.capa ? urlCapa(a.capa, t) : capaSemImagem(a));
 export const imgCapa = (a, t = 'p', extra = '') => `<img src="${srcCapa(a, t)}" alt="" draggable="false" decoding="async" ${extra}>`;
+
+/* ---------------- cartao de album, e o lugar de uma capa na tela (de onde o disco sai voando) */
+export const selo = (a) => (a.nivel === 'hires' ? '<i class="selo">Hi-Res</i>' : a.nivel === '24bits' ? '<i class="selo fraco">24 bits</i>' : '');
+export const cartao = (a, extra = '') => `<a class="cartao" href="#/album/${a.id}"><span class="capa">${imgCapa(a, 'p', 'loading="lazy"')}${selo(a)}</span><b>${esc(a.nome)}</b><small>${esc(extra || a.artista)}</small></a>`;
+export const daCapa = (e) => { const r = e && e.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? { left: r.left, top: r.top, width: r.width } : null; };
+export const erroNaTela = (raiz, e, denovo) => { raiz.innerHTML = `<div class="vazio"><h2>Não deu para abrir</h2><p>${esc(e.message)}</p><button type="button" class="bt forte">Tentar de novo</button></div>`; $('button', raiz).onclick = denovo; };
 
 /* ---------------- avisos curtos (com acao opcional) */
 let avisoT = 0;
@@ -117,6 +124,7 @@ const T = {
   ajustes: '<path d="M4 7.500h9M18 7.500h2M4 16.500h2M11 16.500h9"/><circle cx="15.500" cy="7.500" r="2.500"/><circle cx="8.500" cy="16.500" r="2.500"/>', lista: '<path d="M8.500 6.500H20M8.500 12H20M8.500 17.500H20"/><path d="M4.200 6.500h.1M4.200 12h.1M4.200 17.500h.1" stroke-width="2.600"/>',
   topo: '<circle cx="10.200" cy="13.200" r="6.700"/><circle cx="10.200" cy="13.200" r="1.600"/><path d="M20 3.500v6.200l-4.300 5"/>', deitada: '<ellipse cx="10.700" cy="14.700" rx="7.700" ry="3.900"/><path d="M10.700 14.700h.1" stroke-width="2.600"/><path d="M20.500 6v4.200l-4.200 4"/>',
   coracao: '<path d="M12 20.200S3.500 15.200 3.500 9.200A4.700 4.700 0 0 1 12 6.500a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11-8.500 11z"/>', mistura: '<path d="M3.500 7h3c4.500 0 6.500 10 11 10h3M3.500 17h3c1.700 0 3-1.400 4.100-3.200M13.500 9.900C14.600 8.300 15.900 7 17.500 7h3M18 4.300L20.700 7 18 9.700M18 14.300l2.700 2.700-2.700 2.700"/>',
+  alca: '<path d="M5 8.500h14M5 12h14M5 15.500h14"/>', barras: '<path d="M5.500 19v-6M12 19V5M18.500 19v-9.500" stroke-width="3.200"/>', musicas: '<path d="M4 6.500h12M4 11.500h8M4 16.500h6M19.500 7v9.200"/><circle cx="17" cy="16.800" r="2.500"/>',
   pontos: '<path d="M5.500 12h.1M12 12h.1M18.500 12h.1" stroke-width="3"/>', som: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.700 7.700 0 0 1 0 11"/>', limpa: '<path d="M8.500 8.500l7 7M15.500 8.500l-7 7"/><circle cx="12" cy="12" r="8.500"/>', gira: '<path d="M19 12a7 7 0 1 1-2.300-5.200M17.500 3v4.300h-4.300"/>',
 };
 const C = { estrela: '<path d="M12 2.700l2.800 5.900 6.400.9-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.9z"/>', play: '<path d="M7.500 5.100v13.800c0 .9 1 1.400 1.700.9l10.300-6.900a1.100 1.100 0 0 0 0-1.800L9.200 4.200c-.7-.5-1.700 0-1.700.9z"/>', pausa: '<rect x="6" y="4.500" width="4.300" height="15" rx="1.300"/><rect x="13.700" y="4.500" width="4.300" height="15" rx="1.300"/>',
