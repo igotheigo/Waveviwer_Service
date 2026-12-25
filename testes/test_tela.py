@@ -118,6 +118,33 @@ with sync_playwright() as p:
     pg.mouse.up()
     pg.wait_for_function("wv.v.tocando && !wv.som.a.paused", timeout=8000)
     ver("braco nao pula para a frente no modo album", est()["i"] == 0 and est()["pos"] < est()["longe"] + 1, est())
+
+    def braco(dx, dy=0, solta=True):                           # arrasta o braco: dx > 0 tira do disco, dx < 0 leva para o disco
+        x = pg.locator(".v-pega").bounding_box()
+        bx, by = x["x"] + x["width"] / 2, x["y"] + x["height"] / 2
+        pg.mouse.move(bx, by)
+        pg.mouse.down()
+        for k in range(1, 13):
+            pg.mouse.move(bx + dx * k / 12, by + dy * k / 12)
+            pg.wait_for_timeout(12)
+        if solta:
+            pg.mouse.up()
+    braco(110)
+    pg.wait_for_timeout(900)
+    e = est()
+    ver("tirar o braco do disco pausa", not e["quer"] and pg.evaluate("wv.som.a.paused && !wv.v.rodando && wv.v.braco.alvo<0"), (e, pg.evaluate("wv.v.braco.alvo")))
+    braco(-110)
+    pg.wait_for_function("wv.v.tocando && !wv.som.a.paused && wv.v.rodando", timeout=8000)
+    e = est()
+    ver("por o braco de volta no disco toca sozinho, sem passar do que ouviu", e["quer"] and e["i"] == 0 and e["pos"] < e["longe"] + 1, e)
+    pg.click(".toc-botoes .play")
+    pg.wait_for_timeout(900)
+    x = pg.locator(".v-pega").bounding_box()
+    pg.mouse.click(x["x"] + x["width"] / 2, x["y"] + x["height"] / 2)
+    pg.wait_for_timeout(900)
+    ver("so encostar no braco, em pausa, nao toca", not est()["quer"] and pg.evaluate("wv.som.a.paused"), est())
+    pg.click(".toc-botoes .play")
+    pg.wait_for_function("wv.v.tocando && !wv.som.a.paused", timeout=8000)
     pg.click(".toc-botoes .play")
     pg.wait_for_timeout(300)
     e = est()

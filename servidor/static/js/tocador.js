@@ -28,7 +28,8 @@ export function montarTocador(onde, barrinha) {
     aoTocar: () => { if (prefs().som_agulha !== false) agulha(); if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(8); som.tocar(); },
     aoPegar: () => { som.suspender(); },
     aoArrastar: (f) => { arrastando = true; mostraArrasto(f); },
-    aoSoltar: (f, soToque) => { arrastando = false; if (f === null) { som.pausar(); atualiza(); return; } if (!soToque) { const q = som.faixa; som.irPara(naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : f * som.total); } if (v.queria) v.agulha(frac()); else v.agulhaNoAr(frac()); atualiza(); } });
+    aoSoltar: (f, soToque) => { arrastando = false; if (f === null) { som.pausar(); atualiza(); return; } if (!soToque) { const q = som.faixa; som.irPara(naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : f * som.total); } if (v.queria || !soToque) { som.liberar(); prepararAgulha(); v.agulha(frac()); }      // por a agulha no disco com a mao toca, mesmo que estivesse parado
+      else v.agulhaNoAr(frac()); atualiza(); } });
   v.dormir(true);
   mola = new Mola(1, (y) => { raiz.style.transform = y ? `translateY(${y * 100}%)` : ''; });
   $('.fechar', raiz).onclick = () => voltar(); $('.play', raiz).onclick = () => alternar(); $('.anterior', raiz).onclick = () => { som.anterior(); segueAgulha(); }; $('.proxima', raiz).onclick = () => { som.proxima(); segueAgulha(); };

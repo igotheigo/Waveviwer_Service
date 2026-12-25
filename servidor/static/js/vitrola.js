@@ -222,7 +222,7 @@ export class Vitrola {
       const largar = (cancelou) => {
         b.onpointermove = b.onpointerup = b.onpointercancel = null; this.naMao = false; const a = this.braco.x, fora = a < angulo(0) - 4;
         if (fora) { this.braco.alvo = DESCANSO; this.rodar(false); this.alto.alvo = 0; }
-        if (this.fn.aoSoltar) this.fn.aoSoltar(cancelou === true || !andou ? era : fora ? null : lim(fracao(a), this.min || 0, this.max), !andou); this.acorda();
+        if (this.fn.aoSoltar) this.fn.aoSoltar(cancelou === true || !andou ? era : fora ? null : lim(fracao(a), this.min || 0, this.max), !andou || cancelou === true); this.acorda();
       };
       b.onpointermove = mover; b.onpointerup = largar; b.onpointercancel = () => largar(true);
     });
