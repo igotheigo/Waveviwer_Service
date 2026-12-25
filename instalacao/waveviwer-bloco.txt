@@ -1,7 +1,7 @@
 # Waveviwer - instala ou atualiza na VM, com https pelo Tailscale. Cole tudo e de Enter.
 bash <<'INSTALAR'
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=94dceb95a20ca1ecf84f3257e8de6c0d29fd6815
+REV=98608934810309e5855e3f8a42c9235072569a07
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -79,11 +79,11 @@ bc39ebcc6ec911371c377b017b1e5fabaacb0017175d42aeced443e1bf1cc73d  static/js/app.
 099f4deedf5aabdefc9cc672179877d8760a265b00184ec250df98e59982677e  static/js/mola.js
 85a7ff04189008424a17998dc45a0c255bc6fdcaf424827eae97403e8bc943dd  static/js/nucleo.js
 b92deef1fe370e71fecc63abc891520685693be2cc9811361731242e49d8d68f  static/js/playlists.js
-581b431e686387196203c0b820a0eee83ed61a610574917bbabede9d409b6ec8  static/js/som.js
+c569824dcc1e19d755a5eb096d18cada0a47197a234f5aae60f356faf58b1a70  static/js/som.js
 af7aba2dddee3c6edacd3aac6b760ae7b2191e585c76fb147fbfde5851e59cca  static/js/tocador.js
 da711ffd7b60accb93343b92ccb7c9e7070b0cd0ba806b326aadb2b143f0e774  static/js/vitrola.js
 f766bad3e3398c690024eee2d8840617f8e6cd7f841df7f31ff805b45d6fa194  static/manifest.webmanifest
-83d3e030ddb06be3fa120dd538bf1a019d3070ac918cb95fe26a36e8f688da75  static/sw.js
+2deef528cac9c1176e157aeef76964a0306428f365edb1f2b63c3192e7da2480  static/sw.js
 MANIFESTO
 if (cd "$TMP/src" && sha256sum --quiet -c "$TMP/manifest" > "$TMP/chk" 2>&1); then :; else
   echo "ERRO: arquivos baixados nao conferem:"; head -5 "$TMP/chk"; echo "Nada foi alterado."; exit 1; fi
