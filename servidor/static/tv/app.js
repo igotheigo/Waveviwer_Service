@@ -1,7 +1,7 @@
 /* A TV: abas em cima, telas embaixo, toca-discos em tela cheia e paineis por cima. As teclas chegam todas aqui e vao para a camada da frente.
    Setas andam, OK escolhe, Voltar volta um nivel. Ver foco.js para o jeito que o foco anda. */
-import { $, S, api, aplicarPrefs, aviso, el, esc, espera, ic, prefs, relogio } from '../js/nucleo.js';
-import { titulosDe, temLados, discosDe } from '../js/lados.js';
+import { $, S, api, aplicarPrefs, aviso, el, esc, espera, ic, relogio } from '../js/nucleo.js';
+import { titulosDe, discosDe } from '../js/lados.js';
 import { som } from '../js/som.js';
 import { abre, alternar, fecha, montarTocador, segueAgulha } from '../js/tocador.js';
 import { notaDe } from '../js/gosto.js';
@@ -62,7 +62,7 @@ function teclaToc(dir, ok) {
   const n = fs[r + (dir === 'baixo' ? 1 : -1)]; if (n) focaToc(n.includes($('.play', toc)) ? $('.play', toc) : n[0]); else if (dir === 'baixo' && !toc.classList.contains('no-fim')) painelFaixas();
 }
 function painelFaixas() {
-  const a = som.album; if (!a) return; const lista = som.modo === 'lista', um = lista || discosDe(a.lista).length < 2, tits = lista ? {} : Object.fromEntries(Object.entries(titulosDe(a.lista, temLados(prefs()))).map(([i, x]) => [i, el(`<div class="titulo-parte"><b>${x.nome}</b></div>`)]));
+  const a = som.album; if (!a) return; const lista = som.modo === 'lista', um = lista || discosDe(a.lista).length < 2, tits = lista ? {} : Object.fromEntries(Object.entries(titulosDe(a.lista)).map(([i, x]) => [i, el(`<div class="titulo-parte"><b>${x.nome}</b></div>`)]));
   const t = abrirPainel(lista ? a.nome : 'Faixas', som.disco.cores, (p) => { const l = new Lista(el('<div class="lista"></div>'), a.lista, { c: som.i, titulos: tits, altura: lista ? 3.6 : 3, desenha: (f, i) => el(`<div class="faixa ${i === som.i ? 'atual' : ''} ${som.podeFaixa(i) ? '' : 'ainda-nao'}"><i>${i === som.i ? ic('ouvindo') : um ? i + 1 : f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${f.alb ? `<small>${esc(f.artista || f.alb.artista)}</small>` : ''}</span><u>${relogio(f.duracao)}</u></div>`),
     ok: (f, i) => { if (!som.podeFaixa(i)) { aviso('Ouvindo o álbum, não dá para pular. Esta ainda não tocou.'); return; } fecharPainel(t); som.irFaixa(i); segueAgulha(); acorda(); }, opcoes: (f) => opcoesFaixa(f, f.alb || a) }); p.rolo.append(l.el); p.poe([l]); }, 'largo'); t.aoFechar = acorda;
 }

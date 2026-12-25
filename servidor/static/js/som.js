@@ -74,7 +74,7 @@ class Som extends EventTarget {
     if (i !== this.i) { const velho = this.a; this.i = i; this.carregar(pos); if (velho !== this.a) velho.pause(); if (this.modo === 'lista' || this.cruza(era, i)) this.trocarDisco(i > era ? 1 : -1, tocava); else if (tocava && !this.suspenso) this.tocar(); } else if (this.a.readyState >= 1) { this.pendente = null; this.a.currentTime = pos; } else this.pendente = pos;
     this.muda(); this.salvar(); return this.antes[i] + pos;
   }
-  cruza() { return false; }                                  // a tela diz se entre duas faixas o disco vira (lado A, lado B) ou troca (disco 2)
+  cruza() { return false; }                                  // a tela diz se entre duas faixas o disco vira (do disco 1 para o 2)
   trocarDisco(dir, toca, fim = false) { if (toca) { this.suspenso = true; this.a.pause(); } this.dispatchEvent(new CustomEvent('disco', { detail: { dir, toca, fim } })); }      // fim: acabou sozinho, ninguem pediu
   irFaixa(i) { return this.irPara(this.antes[i] + 0.001); }
   podeFaixa(i) { return this.modo !== 'album' || this.antes[i] <= this.longe + 0.01; }

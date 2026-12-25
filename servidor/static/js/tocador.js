@@ -3,7 +3,7 @@ import { $, Mola, tituloParte, S, api, aviso, corDaBarra, elastico, el, esc, esp
 import { Vitrola } from './vitrola.js';
 import { agulha, prepararAgulha, som } from './som.js';
 import { porEmPlaylist } from './playlists.js';
-import { discosDe, ladosDe, temLados, titulosDe } from './lados.js';
+import { discosDe, temLados, titulosDe } from './lados.js';
 import { coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero } from './gosto.js';
 
 let raiz, mini, v, aberto = false, mola, discoDe = null, arrastando = false, fimDe = null, esperaVirar = false;
@@ -12,9 +12,9 @@ const naLista = () => som.modo === 'lista';
 const frac = () => { if (!som.total) return 0; const f = som.faixa, l = lado(); return naLista() ? f.de + (f.ate - f.de) * Math.min(1, som.pos / f.duracao) : l ? Math.min(1, Math.max(0, (som.noAlbum - l.ini) / l.dur)) : som.noAlbum / som.total; };
 /* o caminho de volta: de um ponto do disco para segundos do album */
 const emSegundos = (f) => { const q = som.faixa, l = lado(); return naLista() ? som.antes[som.i] + Math.min(q.duracao - 0.5, ((f - q.de) / (q.ate - q.de)) * q.duracao) : l ? l.ini + Math.min(l.dur - 0.5, f * l.dur) : f * som.total; };
-/* lados (ajuste "Virar o disco"): a parte em que uma faixa esta (disco 1 e 2, ou lado A e B), ou null quando o disco nao vira */
+/* lados (ajuste "Virar o disco"): o disco em que uma faixa esta, em album de dois ou mais discos; null quando o disco nao vira */
 const partidos = new WeakMap();
-const lados = (a) => { let l = partidos.get(a.lista); if (!l) partidos.set(a.lista, l = ladosDe(a.lista)); return l; };
+const lados = (a) => { let l = partidos.get(a.lista); if (!l) partidos.set(a.lista, l = discosDe(a.lista)); return l; };
 const lado = (i = som.i) => { if (!som.album || naLista() || !temLados(prefs())) return null; const l = lados(som.album); return l.length > 1 ? l.find((x) => i < x.ate) : null; };
 /* o que deveria estar no prato agora: album e lado. discoDe guarda o que esta. */
 const chave = () => { const l = lado(); return som.disco.id + (l ? '/' + l.k : ''); };
@@ -97,8 +97,8 @@ async function comecar(album, de) {
   if (mesmo) { v.dormir(false); v.agulha(frac()); atualiza(); return; }
   discoDe = chave(); if (!voa) { if (!jaAberto) await espera(reduz() ? 0 : 160); if (passe === comecar.n) { v.por(prato(album, imagem)); atualiza(); } }
 }
-/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Passou do disco 1 para o 2, ou do lado A para o B: vira.
-   Sem ninguem olhando, a musica entra na hora. Com "Eu viro", o fim do lado espera a pessoa. */
+/* mudou de musica na lista: troca o disco (ou so anda o braco, se for o mesmo). Passou do disco 1 para o 2: vira.
+   Sem ninguem olhando, a musica entra na hora. Com "Eu viro", o fim do disco 1 espera a pessoa. */
 async function trocar({ dir, toca, fim }) {
   esperaVirar = !!(fim && aberto && !document.hidden && som.modo === 'album' && lado() && prefs().lados === 'eu'); if (esperaVirar) { som.pausar(); v.descansar(); atualiza(); return; }
   const passe = (comecar.n = (comecar.n || 0) + 1), d = som.disco; limites(); atualiza(); if (!aberto || document.hidden) { if (toca) som.tocar(); return; }
@@ -193,7 +193,7 @@ function fio() {
 }
 function folhaFaixas() {
   const a = som.album, album = som.modo === 'album';
-  const tits = naLista() ? {} : titulosDe(a.lista, temLados(prefs())), umSo = naLista() || discosDe(a.lista).length < 2;
+  const tits = naLista() ? {} : titulosDe(a.lista), umSo = naLista() || discosDe(a.lista).length < 2;
   const c = el(`<ol class="lista-faixas">${a.lista.map((f, i) => `${tituloParte(tits[i])}<li><button type="button" data-i="${i}" ${som.podeFaixa(i) ? '' : 'disabled'} ${i === som.i ? 'aria-current="true"' : ''}><i>${i === som.i ? ic('ouvindo') : umSo ? i + 1 : f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${f.alb ? `<small>${esc(f.artista || f.alb.artista)}</small>` : ''}</span>${ehFavorito('faixa', f.id) && !f.alb ? `<em class="amada" aria-label="Favorita">${ic('coracao')}</em>` : ''}${notinha(notaDe('faixa', f.id))}<small>${relogio(f.duracao)}</small></button></li>`).join('')}</ol>`);
   const x = folha({ titulo: naLista() ? a.nome : 'Faixas', corpo: album ? [el('<p class="dica">Ouvindo o álbum, a ordem é a do disco: dá para voltar, mas não para pular. As que ainda não tocaram ficam apagadas.</p>'), c]   : c, cores: som.disco.cores });
   requestAnimationFrame(() => $('[aria-current]', c)?.scrollIntoView({ block: 'center' }));

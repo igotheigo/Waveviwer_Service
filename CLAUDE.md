@@ -4,7 +4,7 @@
 2. **O foco é o álbum inteiro.** No modo Ouvir álbum não existe avançar: nem botão, nem linha do tempo, nem braço, nem tela de bloqueio. Voltar pode, até onde já ouviu. Recurso novo não pode abrir uma brecha nisso.
 3. **A pasta de músicas nunca é alterada.** Entra em `/musica` como só leitura. Etiqueta, capa e nome de arquivo ficam como estão.
 4. **Onde a pessoa parou não se perde:** o id do álbum e da faixa sobrevive a etiqueta nova, pasta renomeada e disco desligado (testes cobrem isso).
-5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa, assim como os dois braços (curvo e reto) e virar o disco (não, sozinho, eu viro). Mudança no toca-discos vale para todas as combinações. Com o tocador fechado ou a tela apagada, o disco nunca fica esperando alguém virar.
+5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa, assim como os dois braços (curvo e reto) e virar o disco (não, sozinho, eu viro). **Só vira álbum que tem disco 1 e disco 2 de verdade**: nada de lado A e lado B, nem partir um disco ao meio. Mudança no toca-discos vale para todas as combinações. Com o tocador fechado ou a tela apagada, o disco nunca fica esperando alguém virar.
 6. **A música entra quando a agulha encosta**, no mesmo quadro. Sem ninguém olhando (tela apagada, tocador fechado), entra na hora.
 7. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria.
 8. **Hi-Res tem dois níveis** (ver README). Não usar o logotipo oficial, que é marca registrada.

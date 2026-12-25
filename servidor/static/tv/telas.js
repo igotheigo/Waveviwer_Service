@@ -1,7 +1,7 @@
 /* As telas da TV: Ouvindo, Albuns, Playlists, Buscar, Ajustes, pagina do album, do artista e da playlist. Cada funcao devolve uma Tela pronta. */
 import { S, api, aviso, el, esc, faltam, formato, guardarPrefs, ic, khz, pinta, plural, prefs, qualidade, relogio, srcCapa, tempo, urlCapa } from '../js/nucleo.js';
 import { aprenderAlbum, aprenderBiblioteca, aprenderFaixas, aprenderFavoritos, darNota, ehFavorito, favoritar, notaDe, numero } from '../js/gosto.js';
-import { discosDe, ladosDe, temLados, titulosDe } from '../js/lados.js';
+import { discosDe, titulosDe } from '../js/lados.js';
 import { som } from '../js/som.js';
 import { escutaViva, tocarAlbum, tocarLista, tocarSolta, voltarAoDisco } from '../js/tocador.js';
 import { Fileira, Grade, Lista, Tela } from './foco.js';
@@ -62,7 +62,7 @@ function telaComCapa(capa, dados, cores) {
 }
 const linhaFaixa = (f, num, sub, extra = '') => el(`<div class="faixa ${som.album && som.faixa && som.faixa.id === f.id ? 'atual' : ''}"><i>${num}</i><span><b>${esc(f.nome)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${ehFavorito('faixa', f.id) ? `<em>${ic('coracao')}</em>` : ''}${notaDe('faixa', f.id) ? `<em class="n">${ic('estrela')}${numero(notaDe('faixa', f.id))}</em>` : ''}${extra}<u>${relogio(f.duracao)}</u><s>${ic('dir')}</s></div>`);
 const tituloEl = (x) => el(`<div class="titulo-parte"><b>${x.nome}</b><small>${plural(x.n, 'faixa', 'faixas')}, ${tempo(x.dur)}</small></div>`);
-const titulosEl = (l, lados) => Object.fromEntries(Object.entries(titulosDe(l, lados)).map(([i, x]) => [i, tituloEl(x)]));
+const titulosEl = (l) => Object.fromEntries(Object.entries(titulosDe(l)).map(([i, x]) => [i, tituloEl(x)]));
 
 export async function telaAlbum(id) {
   const a = await pegaAlbum(id), viva = escutaViva(id), e = { vezes: 0, ...a.escuta, ...(viva || {}) }, segue = !!viva || a.escuta && a.escuta.no_lobby && a.escuta.longe > 0, q = a.qualidade[0], misto = a.qualidade.length > 1;
@@ -70,7 +70,7 @@ export async function telaAlbum(id) {
   const cab = el(`<div class="cab-album">${segue ? `<div class="barra"><i style="transform:scaleX(${(e.ouvido / e.total).toFixed(3)})"></i></div><p class="onde">Faixa ${e.indice + 1} de ${a.faixas}, ${esc(e.faixa_nome)}. ${faltam(e.total - e.ouvido)}</p>` : '<p class="onde">Do começo ao fim, sem pular. Se parar, fica guardado em Ouvindo.</p>'}<div class="botoes"></div></div>`);
   const fav = botao('', 'coracao', () => { favoritar('album', a.id, !ehFavorito('album', a.id)); pinta2(); }), nota = botao('', 'estrela', () => pedirNota('album', a.id, a.nome, a.cores, pinta2)), pinta2 = () => { const s = !!ehFavorito('album', a.id), n = notaDe('album', a.id); fav.texto(s ? 'Favorito' : 'Favoritar'); fav.el.classList.toggle('amado', s); nota.texto(n ? numero(n) : 'Nota'); }; pinta2();
   const bs = [botao(viva ? 'Ver o disco' : segue ? 'Continuar' : 'Ouvir álbum', 'play', () => ouvir(id), 'forte'), fav, nota, botao('Mais', 'pontos', () => opcoesAlbum(a, segue))]; cab.querySelector('.botoes').append(...bs.map((b) => b.el)); t.rolo.append(cab);
-  const varios = discosDe(a.lista).length > 1, lista = new Lista(el('<div class="lista"></div>'), a.lista, { titulos: titulosEl(a.lista, temLados(prefs())), desenha: (f, i) => linhaFaixa(f, f.n || i + 1, [f.artista !== a.artista ? f.artista : '', misto ? (f.bits ? `${formato(f)} ${f.bits}/${khz(f.hz)}` : `${formato(f)} ${f.kbps}`) : ''].filter(Boolean).join(' · ')), ok: (f, i) => tocarSolta(a, i), opcoes: (f, i) => opcoesFaixa(f, a, [['Tocar a partir desta', () => tocarSolta(a, i)]], () => lista.refaz(i)) });
+  const varios = discosDe(a.lista).length > 1, lista = new Lista(el('<div class="lista"></div>'), a.lista, { titulos: titulosEl(a.lista), desenha: (f, i) => linhaFaixa(f, f.n || i + 1, [f.artista !== a.artista ? f.artista : '', misto ? (f.bits ? `${formato(f)} ${f.bits}/${khz(f.hz)}` : `${formato(f)} ${f.kbps}`) : ''].filter(Boolean).join(' · ')), ok: (f, i) => tocarSolta(a, i), opcoes: (f, i) => opcoesFaixa(f, a, [['Tocar a partir desta', () => tocarSolta(a, i)]], () => lista.refaz(i)) });
   void varios; t.rolo.append(lista.el); t.poe([new Fileira(cab.querySelector('.botoes'), bs), lista]); t.lista = lista; t.album = a; return t;
 }
 function opcoesAlbum(a, segue) {
@@ -130,9 +130,8 @@ export async function telaAjustes(sobre) {
   const linha = (nome, valor, ok, lados) => { const e = el(`<div class="linha-tv"><span>${esc(nome)}</span><b>${esc(valor)}</b></div>`), i = { el: e, ok, lados }; itens.push(i); return e.querySelector('b'); };
   const escolha = (k, nome, ops, padrao) => { const em = () => Math.max(0, ops.findIndex(([v]) => v === (prefs()[k] ?? padrao))), muda = (d) => { const v = ops[(em() + d + ops.length) % ops.length][0]; guardarPrefs({ [k]: v }); b.textContent = ops[em()][1]; avisaDisco(); return true; }, b = linha(nome, ops[em()][1], () => muda(1), (dir) => muda(dir === 'dir' ? 1 : -1)); };
   escolha('visao', 'Visão do toca-discos', [['deitada', '45 graus'], ['topo', 'De cima']], 'deitada'); escolha('disco', 'Disco', [['capa', 'Capa inteira'], ['preto', 'Vinil preto']], 'capa'); escolha('braco', 'Braço', [['curvo', 'Curvo'], ['reto', 'Reto']], 'curvo'); escolha('giro', 'Giro', [['calmo', 'Calmo'], ['real', '33 rpm']], 'calmo');
-  escolha('lados', 'Virar o disco', [['nao', 'Não'], ['sozinho', 'Sozinho'], ['eu', 'Eu viro']], 'nao'); escolha('som_agulha', 'Som da agulha', [[true, 'Ligado'], [false, 'Desligado']], true); escolha('reduz_movimento', 'Reduzir movimento', [[false, 'Não'], [true, 'Sim']], false);
+  escolha('lados', 'Virar o disco (álbuns de 2 discos)', [['nao', 'Não'], ['sozinho', 'Sozinho'], ['eu', 'Eu viro']], 'nao'); escolha('som_agulha', 'Som da agulha', [[true, 'Ligado'], [false, 'Desligado']], true); escolha('reduz_movimento', 'Reduzir movimento', [[false, 'Não'], [true, 'Sim']], false);
   if (window.WaveApp) linha('Endereço do servidor', window.WaveApp.endereco().replace(/^https?:\/\/|\/$/g, ''), () => window.WaveApp.trocar()); if (!(window.WaveApp && window.WaveApp.tv && window.WaveApp.tv())) linha('Sair do modo TV', '', () => { try { localStorage.setItem('wv-tv', 'nao'); } catch { /* sem memoria */ } location.replace('/'); });
   linha('Sair da conta', S.user.username, async () => { som.parar(); try { await api('POST', '/api/logout'); } catch { /* sai mesmo assim */ } location.replace('/tv/'); }); const s = linha('Sobre esta TV', 'Ver', () => { menu('Sobre esta TV', sobre().map(([a, b]) => [`${a}: ${b}`, () => {}])); }); void s;
   g.append(...itens.map((i) => i.el)); t.rolo.append(el('<h1>Ajustes</h1>'), g); t.poe(itens.map((i) => new Fileira(i.el, [i]))); return t;
 }
-export { ladosDe };

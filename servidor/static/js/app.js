@@ -2,7 +2,7 @@
 import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
 import { abre, escutaViva, fecha, montarTocador, reiniciarTocador, tocarAlbum, tocarSolta, voltarAoDisco } from './tocador.js';
 import { som } from './som.js';
-import { temLados, titulosDe } from './lados.js';
+import { titulosDe } from './lados.js';
 import { porEmPlaylist, telaPlaylist, telaPlaylists } from './playlists.js';
 import { aprenderAlbum, aprenderBiblioteca, coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
 import { telaAjustes, telaContas, telaEntrar } from './ajustes.js';
@@ -106,7 +106,7 @@ function mediaDe(a) { const n = a.lista.map((f) => notaDe('faixa', f.id)).filter
 async function telaAlbum(raiz) {
   const id = +S.arg; if (raiz.dataset.id !== String(id)) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; raiz.classList.remove('pintado'); }
   let a; try { a = await abrirAlbum(id); } catch (e) { erroNaTela(raiz, e, () => telaAlbum(raiz)); return; } if (S.rota !== 'album' || +S.arg !== id) return;
-  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaBarra(a.cores.fundo); const tits = titulosDe(a.lista, temLados(prefs()));
+  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaBarra(a.cores.fundo); const tits = titulosDe(a.lista);
   const y = raiz.scrollTop;
   raiz.innerHTML = `<div class="pag-album"><div class="lado"><div class="capa grande">${imgCapa(a, 'g')}</div></div><div class="conteudo">
     <header><h1>${esc(a.nome)}</h1><p class="de"><a href="#/artista/${encodeURIComponent(a.artista)}">${esc(a.artista)}</a></p><p class="meta">${[a.ano || '', a.discos > 1 ? plural(a.discos, 'disco', 'discos') : '', plural(a.faixas, 'faixa', 'faixas'), tempo(a.duracao), e && e.vezes ? `ouvido inteiro ${plural(e.vezes, 'vez', 'vezes')}` : ''].filter(Boolean).join(' · ')}</p></header>

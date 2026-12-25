@@ -15,7 +15,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 ### Secundários
 - [x] Favoritos e notas (versão 2)
 - [x] Playlists (versão 3)
-- [x] Disco 1 e 2, lado A e B (versão 4); interface própria da TV (versão 5)
+- [x] Disco 1 e 2 (versão 4); interface própria da TV (versão 5)
 - [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
 - [ ] Letra das músicas (25/12: o Igor não está pensando nisso por enquanto)
 
@@ -34,9 +34,9 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 11. A aba Favoritos virou Playlists. Fixas que não se apagam: Favoritos (com as três partes de antes), Avaliadas (músicas e álbuns, da maior nota para a menor) e Mais ouvidas.
 12. Playlist é privada, com opção de compartilhar: os outros só ouvem. Capa em mosaico, com opção de foto. Lembra onde parou, com botão Continuar nela; a tela Ouvindo segue só para álbuns.
 13. Braço curvo e braço reto, à escolha nos Ajustes.
-14. Virar o disco no meio (lado A e B) é opcional. Álbum de 2 discos mostra o que é do disco 1 e do disco 2.
+14. Virar o disco é opcional. Álbum de 2 discos mostra o que é do disco 1 e do disco 2.
 15. Modo TV para a Mi Box, com o controle remoto.
-16. Virar segue os discos oficiais: com disco 1 e 2, vira só entre eles, sem partir cada um ao meio. Lado A e B só em álbum de um disco.
+16. Virar é só para álbum que tem 2 discos de fato: do disco 1 para o disco 2. Álbum de um disco não vira e não tem lado A e B.
 17. O toca-discos não pode sair do lugar por causa do tamanho do nome da música.
 18. (25/12) A TV não usa o padrão do celular: tem interface própria, no funcionamento da Apple TV, com braço 3D e animações leves.
 
@@ -110,3 +110,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Testes: percurso com o controle e 240 teclas ao acaso conferindo que sempre há um item com foco, inteiro na tela; 3 mil álbuns com menos de 80 cartões na página.
 - NÃO verificado em aparelho real: a velocidade na Mi Box. Em Ajustes, "Sobre esta TV" mostra navegador, placa de vídeo e os quadros da última troca de disco.
 - PRÓXIMO: o Igor testar na Mi Box e mandar o que aparece em "Sobre esta TV".
+
+### 25/12/2026 - versão 5.1: só vira quem tem 2 discos
+- A versão 4.1 tinha acertado o álbum duplo, mas continuava virando no meio os álbuns de um disco (lado A e lado B). O Igor explicou que só queria virar nos álbuns que têm 2 discos de fato. Lado A e B saiu do app inteiro, no celular e na TV. O ajuste "Virar o disco" continua com Não, Sozinho e Eu viro.
+- Testes: álbum de um disco toca inteiro sem virar com o ajuste em "Sozinho" e em "Eu viro"; o resto dos testes de virar passou para o álbum duplo.
