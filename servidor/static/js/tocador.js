@@ -162,7 +162,7 @@ function atualiza() {
   mudaTexto($('.toc-nome h2', raiz), f.nome); const ar = $('.toc-artista', raiz); mudaTexto(ar, `${f.artista || d.artista}, ${d.nome}`); ar.href = '#/album/' + d.id;
   const g = $('.toc-gosto', raiz); if (g.dataset.f !== String(f.id)) { g.dataset.f = f.id; g.replaceChildren(coracao('faixa', f.id, f.nome, 'limpo')); }
   const n = notaDe('faixa', f.id); mudaTexto($('.avaliar span', raiz), n ? numero(n) : 'Nota'); $('.avaliar', raiz).setAttribute('aria-label', n ? `Nota desta música: ${numero(n)}. Mudar` : 'Dar nota a esta música'); $('.avaliar', raiz).classList.toggle('sem', !n);
-  const q = $('.toc-qual', raiz), h = `${esc(qualidade(f))}${f.nivel === 'hires' ? '<b class="selo">Hi-Res</b>' : f.nivel === '24bits' ? '<b class="selo fraco">24 bits</b>' : ''}`; if (q.dataset.h !== h) { q.dataset.h = h; q.innerHTML = h; }
+  const q = $('.toc-qual', raiz), aqui = som.a.dataset.u?.startsWith('blob:'), k1 = aqui ? S.local.qual(f, som.a.dataset.u) : f, h = `${esc(qualidade(k1))}${k1.nivel === 'hires' ? '<b class="selo">Hi-Res</b>' : k1.nivel === '24bits' ? '<b class="selo fraco">24 bits</b>' : ''}${aqui ? `<i class="daqui" aria-label="Baixada neste celular">${ic('baixado')}</i>` : ''}`; if (q.dataset.h !== h) { q.dataset.h = h; q.innerHTML = h; }
   const px = $('.proxima', raiz); px.hidden = album; px.disabled = som.i >= a.lista.length - 1;
   for (const b of [$('.play', raiz), $('.mini-play', mini)]) { const k = toca ? 'pausa' : 'play'; if (b.dataset.k !== k) { b.dataset.k = k; b.innerHTML = ic(k); b.setAttribute('aria-label', toca ? 'Pausar' : 'Tocar'); } }
   mudaTexto($('.faixas span', raiz), `${naLista() ? 'Música' : 'Faixa'} ${som.i + 1} de ${a.lista.length}`);

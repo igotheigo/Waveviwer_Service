@@ -4,9 +4,11 @@ import logging
 import os
 import random
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -223,6 +225,381 @@ ONDE = """()=>{const ps=[...document.querySelectorAll('#paineis .painel.on')], t
 
 
 GRADE = "import('/js/nucleo.js').then(m=>m.guardarPrefs({vista:'grade'}))"
+
+
+class Servidor:
+    """Um servidor que da para derrubar, travar e fazer cair no meio, como a internet de verdade."""
+    def __init__(self, app):
+        self.app, self.porta, self.modo, self.pedidos, self.cortar, self.some = app, 0, "ok", [], 0, ()
+        self.liga()
+
+    def __call__(self, env, start):
+        if self.modo == "trava":
+            time.sleep(25)
+        if self.modo == "502":
+            start("502 Bad Gateway", [("Content-Type", "text/html")])
+            return [b"<h1>502</h1>"]
+        self.pedidos.append((env["REQUEST_METHOD"], env["PATH_INFO"], env.get("QUERY_STRING", ""), env.get("HTTP_RANGE", "")))
+        if env["PATH_INFO"] in self.some:
+            start("404 Not Found", [("Content-Type", "application/json")])
+            return [b"{}"]
+        if self.cortar and env["PATH_INFO"].startswith("/api/som/") and env.get("HTTP_RANGE", "").startswith("bytes=%d-" % self.cortar):
+            env["werkzeug.socket"].shutdown(2)                 # caiu no meio
+            raise ConnectionError
+        return self.app(env, start)
+
+    def liga(self):
+        self.modo = "ok"
+        self.s = make_server("127.0.0.1", self.porta, self, threaded=True)
+        self.porta = self.s.server_port
+        threading.Thread(target=self.s.serve_forever, daemon=True).start()
+
+    def desliga(self):
+        self.s.shutdown()
+        self.s.server_close()
+
+
+def offline(b):
+    """Baixar no celular e ouvir sem internet, com o servidor caindo de verdade. Aqui o service worker fica ligado."""
+    m = T / "m3"
+    shutil.copytree(T / "musica", m)
+    (m / "Ruído" / "Chuva Longa").mkdir(parents=True)
+    for i, n in enumerate(("Garoa", "Temporal"), 1):               # faixas grandes, para vir em varios pedacos
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=r=96000:d=%d:a=0.3:seed=%d" % (34 if i == 1 else 6, i), "-sample_fmt", "s32", "-bits_per_raw_sample", "24", "-c:a", "flac",
+                        "-metadata", "title=" + n, "-metadata", "artist=Ruído", "-metadata", "album=Chuva Longa", "-metadata", "track=%d" % i, str(m / "Ruído" / "Chuva Longa" / ("%02d %s.flac" % (i, n)))], check=True)
+    ap3 = A.create_app({"DATA": str(T / "data3"), "MUSICA": str(m)})
+    ap3.varredura.comecar(em_fundo=False)
+    sv = Servidor(ap3)
+    u = "http://127.0.0.1:%d/" % sv.porta
+    cel = dict(viewport={"width": 390, "height": 800}, device_scale_factor=2, has_touch=True, is_mobile=True, locale="pt-BR")
+    c = b.new_context(**cel)
+    pg = c.new_page()
+    erros = []
+    pg.on("pageerror", lambda e: erros.append("pagina: %s" % e))
+    pg.on("console", lambda x: erros.append(x.text) if x.type == "error" and "ERR_" not in x.text and "502" not in x.text else None)
+    H = {"X-WV": "1", "Content-Type": "application/json"}
+
+    def entra(p, nome, senha, novo=False):
+        p.goto(u)
+        p.wait_for_selector("#entrar form")
+        for i, v in (("username", nome), ("password", senha), *([("de-novo", senha)] if novo else [])):
+            p.fill("#" + i, v)
+        p.click("#entrar form button")
+        p.wait_for_selector("#barra:not([hidden])")
+    entra(pg, "igor", "segredo1", True)
+    # as contas do lado do servidor, sem passar pela pagina (que pode estar sem rede)
+    ad = ap3.test_client()
+    ad.post("/api/login", json={"username": "igor", "password": "segredo1"}, headers=H)
+    get = lambda q: ad.get("/api/" + q).json  # noqa: E731
+    ids = {a["nome"]: a["id"] for a in get("albuns")["albuns"]}
+    chuva, mare, radio, linha = ids["Chuva Longa"], ids["Maré Baixa"], ids["Rádio Madrugada"], ids["Linha Zero"]
+    banco = """async()=>{ const db=await new Promise(r=>{const q=indexedDB.open('wv-baixados');q.onsuccess=()=>r(q.result)}); const t=db.transaction(['pedacos','arquivos','guarda']), p=q=>new Promise(r=>{q.onsuccess=()=>r(q.result)});
+      const [k,a,f]=await Promise.all([p(t.objectStore('pedacos').getAllKeys()),p(t.objectStore('arquivos').getAll()),p(t.objectStore('guarda').get('fila'))]); db.close(); return {pedacos:k.map(x=>x.join('/')),arq:a.map(x=>[x.arq,x.feitos,x.pronta]),fila:f||[]} }"""
+    guardado = lambda: pg.evaluate(banco)  # noqa: E731
+    tela = lambda r: (pg.goto(u + "#/" + r), pg.wait_for_timeout(500))  # noqa: E731
+
+    def bt(q="#album"):
+        return pg.evaluate("q=>{const e=document.querySelector(q+' .acoes .baixar'); return e&&!e.hidden&&e.dataset.k}", q)
+
+    def baixa(leve=False, q="#album", espera=True):
+        pg.click(q + " .acoes .baixar")
+        if leve is not None:
+            pg.click("[data-v=%s]" % ("l" if leve else "o"))
+        if espera:
+            pg.wait_for_function("q=>document.querySelector(q+' .acoes .baixar').dataset.k==='baixado'", arg=q, timeout=60000)
+            pg.wait_for_timeout(350)
+
+    def fecha_folha():
+        pg.click(".folha .fechar")
+        pg.wait_for_function("!document.querySelector('.folha-tela')")
+
+    # ---- baixar, com a rede caindo no meio
+    tela("album/%d" % chuva)
+    ver("botao de baixar no album", bt() == "baixar")
+    for w in (320, 360, 412, 390):
+        pg.set_viewport_size({"width": w, "height": 800})
+        pg.wait_for_timeout(150)
+        larga(pg, "album com botao de baixar, %d" % w)
+        ver("botoes do album inteiros na tela, %d" % w, pg.evaluate("[...document.querySelectorAll('#album .acoes button')].every(b=>b.getBoundingClientRect().right<=innerWidth-16)"))
+    pg.click("#album .acoes .baixar")
+    pg.wait_for_timeout(500)
+    foto(pg, "baixar-escolha")
+    t = pg.inner_text(".folha")
+    faixas = get("albuns/%d" % chuva)["lista"]
+    mb = "%d MB" % round(sum(f["tam"] for f in faixas) / 1048576)
+    ver("a escolha diz a qualidade e o tamanho", "FLAC 24 bits / 96 kHz" in t and mb in t and "M4A (AAC) 256 kbps" in t, t)
+    fecha_folha()
+    PED = 4 * 1048576
+    ver("a faixa de teste vem em varios pedacos", faixas[0]["tam"] > 2 * PED, faixas[0]["tam"])
+    sv.cortar, sv.pedidos = PED, []
+    baixa(espera=False)
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='anel'")
+    pg.wait_for_timeout(2500)
+    g = guardado()
+    ver("rede caiu no meio: o primeiro pedaco ficou", g["arq"][0][1:] == [PED, False], g["arq"])
+    pg.click("#album .acoes .baixar")
+    pg.wait_for_timeout(500)
+    foto(pg, "baixando")
+    ver("a folha mostra o andamento", "0 de 2 músicas, 4 MB de " + mb in pg.inner_text(".folha"), pg.inner_text(".folha"))
+    fecha_folha()
+    sv.cortar = 0
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='baixado'", timeout=60000)
+    r = [p[3] for p in sv.pedidos if p[1].endswith("/%d" % faixas[0]["id"])]
+    ver("continua do pedaco em que parou", r.count("bytes=0-%d" % (PED - 1)) == 1 and r.count("bytes=%d-%d" % (PED, 2 * PED - 1)) >= 2, r)
+    igual = pg.evaluate("""async f=>{ const {default:_, ...m}=await import('/js/nucleo.js'); await m.api('GET','/api/albuns/'+f.album); const u=m.S.local.url(f.id), h=async x=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await (await fetch(x)).arrayBuffer()))].join(); return [u.slice(0,5), await h(u)===await h('/api/som/'+f.id)] }""", {"id": faixas[0]["id"], "album": chuva})
+    ver("o arquivo guardado e identico ao do servidor", igual == ["blob:", True], igual)
+    ver("pagina de testes avisa que terminou", "está baixado neste celular" in pg.inner_text("#avisos"), pg.inner_text("#avisos"))
+    # ---- a versao mais leve, sem se passar pela original
+    tela("album/%d" % mare)
+    baixa(True)
+    lv = get("albuns/%d" % mare)["lista"]
+    g = guardado()
+    ver("mais leve: bem menor e so ela guardada", all("%dl" % f["id"] in [a[0] for a in g["arq"]] and "%do" % f["id"] not in [a[0] for a in g["arq"]] for f in lv) and sum(a[1] for a in g["arq"] if a[0].endswith("l")) < sum(f["tam"] for f in lv), g["arq"])
+    sv.pedidos = []
+    pg.click("#album .acoes .toca")
+    pg.wait_for_function("wv.som.tocando && wv.som.pos>.5", timeout=15000)
+    q = pg.inner_text(".toc-qual")
+    ver("toca do celular, sem pedir a musica ao servidor", pg.evaluate("wv.som.a.src").startswith("blob:") and not [p for p in sv.pedidos if "/api/som/" in p[1]], sv.pedidos)
+    ver("mais leve aparece como M4A, sem selo Hi-Res", "M4A (AAC) 256 kbps" in q and "Hi-Res" not in q and pg.locator(".toc-qual .daqui").count() == 1, q)
+    foto(pg, "tocando-mais-leve")
+    # trocar pela original com a musica tocando
+    tela("album/%d" % mare)
+    pg.click("#album .acoes .baixar")
+    pg.click(".folha .troca")
+    pg.wait_for_function("async()=>true")
+    for _ in range(80):
+        g = guardado()
+        if all(["%do" % f["id"], f["tam"], True] in g["arq"] for f in lv):
+            break
+        pg.wait_for_timeout(200)
+    ver("trocar pela original: a leve sai", not [a for a in g["arq"] if a[0].endswith("l")] and not [p for p in g["pedacos"] if "l/" in p], g)
+    p0 = pg.evaluate("wv.som.noAlbum")
+    pg.wait_for_timeout(900)
+    ver("trocar o arquivo nao para a musica", pg.evaluate("wv.som.tocando && !wv.som.a.error") and pg.evaluate("wv.som.noAlbum") > p0)
+    # ---- playlist: musica repetida ocupa um lugar so, e a playlist acompanha as mudancas
+    rl, ll = get("albuns/%d" % radio)["lista"], get("albuns/%d" % linha)["lista"]
+    pid = ad.post("/api/playlists", json={"nome": "Viagem", "faixas": [lv[0]["id"], rl[0]["id"], ll[0]["id"]]}, headers=H).json["id"]
+    tela("playlist/%d" % pid)
+    ver("botao de baixar na playlist", bt("#playlist") == "baixar")
+    larga(pg, "playlist com botao de baixar")
+    foto(pg, "playlist-baixar")
+    baixa(False, "#playlist")
+    arq = [a[0] for a in guardado()["arq"]]
+    ver("playlist: musica repetida guardada uma vez", sorted(arq) == sorted(["%do" % f["id"] for f in faixas + lv] + ["%do" % rl[0]["id"], "%do" % ll[0]["id"]]), arq)
+    ad.post("/api/playlists/%d/faixas" % pid, json={"faixas": [rl[1]["id"]]}, headers=H)
+    ad.delete("/api/playlists/%d/faixas" % pid, json={"faixas": [ll[0]["id"]]}, headers=H)
+    tela("playlists")
+    ver("aba Playlists", "Viagem" in pg.inner_text("#playlists"))
+    tela("playlist/%d" % pid)
+    pg.wait_for_function("document.querySelector('#playlist .baixar').dataset.k==='baixado'", timeout=20000)
+    for _ in range(50):
+        arq = [a[0] for a in guardado()["arq"] if a[2]]
+        if "%do" % rl[1]["id"] in arq:
+            break
+        pg.wait_for_timeout(200)
+    ver("musica nova na playlist baixa sozinha, e a que saiu e apagada", "%do" % rl[1]["id"] in arq and "%do" % ll[0]["id"] not in arq, arq)
+    tela("albuns")
+    ver("filtro Baixados", "Baixados" in pg.inner_text("#albuns .filtros"))
+    pg.click("#albuns .filtros [data-n=aqui]")
+    pg.wait_for_timeout(300)
+    ver("filtro mostra so os baixados", pg.locator("#albuns .grade .cartao").count() == 2, pg.inner_text("#albuns .grade"))
+    pg.click("#albuns .filtros [data-n='']")
+    tela("ajustes")
+    ver("Ajustes diz quanto ocupa", "2 álbuns e 1 playlist" in pg.inner_text(".baixados"), pg.inner_text(".baixados"))
+    pg.click(".baixados")
+    pg.wait_for_timeout(500)
+    foto(pg, "baixados-ajustes")
+    ver("lista do que esta baixado", all(x in pg.inner_text(".folha") for x in ("Chuva Longa", "Maré Baixa", "Viagem")))
+    fecha_folha()
+
+    # ---- sem servidor: o app abre, mostra so o que esta aqui, e o lugar nao se perde
+    pg.evaluate("wv.som.pausar()")
+    pg.wait_for_timeout(600)
+    ad.delete("/api/escutas/%d" % mare, headers=H)
+    ad.put("/api/escutas/%d" % mare, json={"faixa": lv[1]["id"], "pos": 1, "longe": lv[0]["duracao"] + 1}, headers=H)
+    tela("")
+    pg.wait_for_timeout(500)
+    sv.desliga()
+    pg.close()
+    pg = c.new_page()
+    pg.on("pageerror", lambda e: erros.append("pagina: %s" % e))
+    t0 = time.time()
+    pg.goto(u)
+    pg.wait_for_selector("#lobby .destaque")
+    ver("sem servidor, o app abre logo", time.time() - t0 < 4, time.time() - t0)
+    pg.wait_for_timeout(700)
+    foto(pg, "sem-conexao-lobby")
+    lb = pg.inner_text("#lobby")
+    ver("lobby sem internet: onde parou e os baixados", "Maré Baixa" in lb and "Faixa 2 de" in lb and "Chuva Longa" in lb and "Rádio" not in lb, lb)
+    ver("aviso de sem conexao", "Sem conexão" in pg.inner_text("#fora"))
+    ver("capas dos baixados aparecem", pg.evaluate("[...document.querySelectorAll('#lobby img')].every(i=>i.complete&&i.naturalWidth>0)"))
+    tela("albuns")
+    ver("albuns sem internet", pg.locator("#albuns .grade .cartao").count() == 2)
+    pg.fill("#albuns input[type=search]", "garoa")
+    pg.wait_for_timeout(500)
+    ver("busca sem internet", pg.locator("#albuns .musica").count() == 1)
+    pg.fill("#albuns input[type=search]", "")
+    tela("album/%d" % radio)
+    ver("album que nao foi baixado explica", "não está baixado neste celular" in pg.inner_text("#album"), pg.inner_text("#album"))
+    tela("playlists")
+    ver("playlists sem internet", "Viagem" in pg.inner_text("#playlists") and pg.locator("#playlists .nova").count() == 0, pg.inner_text("#playlists"))
+    foto(pg, "sem-conexao-playlists")
+    tela("album/%d" % mare)
+    ver("continua de onde parou", "Faixa 2 de" in pg.inner_text("#album") and "Continuar" in pg.inner_text("#album .toca"))
+    pg.click("#album .acoes .toca")
+    pg.wait_for_function("wv.som.tocando && wv.som.i===1 && wv.som.pos>2", timeout=15000)
+    ver("toca sem internet, com a qualidade original", "Hi-Res" in pg.inner_text(".toc-qual"), pg.inner_text(".toc-qual"))
+    ver("sem internet tambem nao da para avancar no album", pg.evaluate("getComputedStyle(document.querySelector('.toc-botoes .proxima')).display==='none'||document.querySelector('.toc-botoes .proxima').hidden") and pg.evaluate("(()=>{const t=wv.som.teto; wv.som.irPara(1e6); return wv.som.noAlbum<=t+.6})()"))
+    pg.click("#tocador .toc-gosto .coracao")
+    pg.wait_for_function("wv.som.i===2 && wv.som.pos>1", timeout=20000)
+    ver("faixa seguinte sai do celular", pg.evaluate("wv.som.a.src").startswith("blob:"))
+    pg.evaluate("wv.som.pausar()")
+    parou = pg.evaluate("[wv.som.i, wv.som.pos, wv.som.longe]")
+    tela("album/%d" % mare)
+    pg.locator("#album .nota-album .estrelas").press("End")
+    tela("ajustes")
+    pg.click("[data-s=disco] [data-v=preto]")
+    pg.wait_for_timeout(700)
+    pg.reload()
+    pg.wait_for_selector("#barra:not([hidden])")
+    pg.wait_for_timeout(500)
+    ver("ajuste mudado sem internet fica", pg.get_attribute("[data-s=disco] [data-v=preto]", "aria-checked") == "true")
+    tela("")
+    ver("fechou e abriu sem internet: o lugar esta la", "Faixa 3 de" in pg.inner_text("#lobby .destaque"), pg.inner_text("#lobby .destaque"))
+    tela("playlist/%d" % pid)
+    pg.click("#playlist .soltas li:nth-child(2) .faixa")
+    pg.wait_for_function("wv.som.tocando && wv.som.i===1", timeout=15000)
+    pg.evaluate("wv.som.irPara(wv.som.antes[1]+wv.som.faixa.duracao-3)")
+    pg.wait_for_function("wv.som.i===2 && wv.som.tocando", timeout=20000)
+    ver("playlist sem internet passa para a proxima", pg.evaluate("wv.som.a.src").startswith("blob:"))
+    pg.evaluate("wv.som.pausar()")
+    pg.wait_for_timeout(300)
+    f = guardado()["fila"]
+    ver("a fila guarda uma coisa de cada", sorted(x["tipo"] for x in f if x["tipo"] != "tocada") == ["escuta", "favorito", "nota", "onde", "prefs"], f)
+    antes = get("albuns/%d" % mare)
+    ver("o servidor ainda nao sabe de nada", antes["escuta"]["indice"] == 1 and not antes["nota"])
+
+    # ---- a conexao volta
+    tela("")
+    sv.liga()
+    pg.click("#fora")
+    pg.wait_for_function("document.querySelector('#fora').hidden", timeout=15000)
+    for _ in range(40):
+        if not guardado()["fila"]:
+            break
+        pg.wait_for_timeout(150)
+    d = get("albuns/%d" % mare)
+    ver("a conexao voltou: o lugar chegou ao servidor", d["escuta"]["indice"] == parou[0] and abs(d["escuta"]["pos"] - parou[1]) < 1 and abs(d["escuta"]["longe"] - parou[2]) < 1, (d["escuta"], parou))
+    ver("nota, favorito e ajuste chegaram", d["nota"] == 5 and d["lista"][1]["favorito"] and get("state")["user"]["prefs"]["disco"] == "preto", (d["nota"], d["lista"][1]["favorito"]))
+    ver("onde parou na playlist chegou", get("playlists/%d" % pid)["onde"]["faixa"] == rl[1]["id"], get("playlists/%d" % pid)["onde"])
+    ver("musica ouvida sem internet conta", lv[1]["id"] in [x["id"] for x in get("mais-ouvidas")["faixas"]])
+
+    # ---- terminar um album sem internet, com o servidor fora (a porta responde 502)
+    sv.modo = "502"
+    v0 = d["escuta"]["vezes"]
+    tela("album/%d" % chuva)
+    pg.wait_for_function("!document.querySelector('#fora').hidden", timeout=9000)
+    ver("servidor fora atras do Tailscale tambem conta como sem conexao", "Chuva Longa" in pg.inner_text("#album h1"))
+    tela("album/%d" % mare)
+    pg.click("#album .acoes .toca")
+    pg.wait_for_function("wv.som.tocando", timeout=15000)
+    pg.evaluate("(()=>{const s=wv.som; s.longe=s.total-3; s.irPara(s.total-2.5)})()")
+    pg.wait_for_selector(".toc-fim:not([hidden])", timeout=20000)
+    pg.wait_for_timeout(400)
+    sv.modo = "ok"
+    pg.evaluate("dispatchEvent(new Event('online'))")
+    pg.wait_for_function("document.querySelector('#fora').hidden", timeout=15000)
+    pg.wait_for_timeout(500)
+    e = get("albuns/%d" % mare)["escuta"]
+    ver("album terminado sem internet conta como ouvido", e["vezes"] == v0 + 1 and not e["no_lobby"], e)
+
+    # ---- rede que nao responde: nao pode deixar a pessoa olhando para o nada
+    sv.modo = "trava"
+    pg.close()
+    pg = c.new_page()
+    pg.on("pageerror", lambda e: erros.append("pagina: %s" % e))
+    t0 = time.time()
+    pg.goto(u + "#/albuns")
+    pg.wait_for_selector("#albuns .cartao", timeout=20000)
+    ver("rede travada: abre com o que tem", time.time() - t0 < 11, time.time() - t0)
+    sv.modo = "ok"
+    pg.click("#fora")
+    pg.wait_for_function("document.querySelector('#fora').hidden", timeout=15000)
+
+    # ---- espaco cheio
+    tela("album/%d" % radio)
+    pg.evaluate("window.__put=IDBObjectStore.prototype.put; IDBObjectStore.prototype.put=function(v,k){ if(v instanceof Blob) throw new DOMException('cheio',window.__erro||'UnknownError'); return __put.call(this,v,k) }; 0")
+    baixa(None if all(f["nivel"] == "perda" for f in rl) else False, espera=False)
+    pg.wait_for_function("document.querySelector('#avisos').innerText.includes('Acabou o espaço')", timeout=9000)
+    pg.click("#album .acoes .baixar")
+    ver("sem espaco: avisa e deixa tentar de novo", "Acabou o espaço" in pg.inner_text(".folha") and pg.is_visible(".folha .vai"), pg.inner_text(".folha"))
+    pg.evaluate("window.__erro='QuotaExceededError'; document.querySelector('#avisos').innerHTML=''")
+    pg.click(".folha .vai")
+    pg.wait_for_function("document.querySelector('#avisos').innerText.includes('Acabou o espaço')", timeout=9000)
+    ver("sem espaco nao vira falta de conexao", pg.is_hidden("#fora"))
+    pg.evaluate("IDBObjectStore.prototype.put=__put; 0")
+    pg.click(".folha .vai")
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='baixado'", timeout=30000)
+    # uma musica que o servidor nao consegue entregar
+    pg.click(".folha .fechar")
+    pg.wait_for_function("!document.querySelector('.folha-tela')")
+    sv.some = ("/api/som/%d" % ll[1]["id"],)
+    tela("album/%d" % linha)
+    baixa(False, espera=False)
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='atencao'", timeout=30000)
+    pg.click("#album .acoes .baixar")
+    ver("musica que falhou: conta quantas e nao finge que baixou", "%d de %d músicas" % (len(ll) - 1, len(ll)) in pg.inner_text(".folha") and "1 música não pôde ser baixada" in pg.inner_text(".folha"), pg.inner_text(".folha"))
+    sv.some = ()
+    pg.click(".folha .vai")
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='baixado'", timeout=30000)
+    pg.click(".folha .tira")
+    tela("album/%d" % radio)
+    # apagar com a musica tocando: continua ate o fim da faixa
+    pg.wait_for_timeout(500)
+    pg.click("#album .acoes .toca")
+    pg.wait_for_function("wv.som.tocando && wv.som.pos>.6", timeout=15000)
+    tela("album/%d" % radio)
+    pg.click("#album .acoes .baixar")
+    pg.click(".folha .tira")
+    pg.wait_for_function("document.querySelector('#album .baixar').dataset.k==='baixar'", timeout=9000)
+    p0 = pg.evaluate("wv.som.noAlbum")
+    pg.wait_for_timeout(1200)
+    ver("apagar do celular nao para a musica", pg.evaluate("wv.som.tocando && !wv.som.a.error") and pg.evaluate("wv.som.noAlbum") > p0 + 0.6)
+    arq = [a[0] for a in guardado()["arq"]]
+    ver("apagar o album deixa as musicas que a playlist usa", "%do" % rl[0]["id"] in arq and "%do" % rl[2]["id"] not in arq, arq)
+
+    # ---- sair da conta apaga tudo daqui
+    pg.evaluate("wv.som.pausar()")
+    tela("ajustes")
+    pg.click(".sair")
+    pg.wait_for_selector(".folha .perigo")
+    ver("sair avisa o que sera apagado", "será apagado" in pg.inner_text(".folha") and "2 álbuns e 1 playlist" in pg.inner_text(".folha"), pg.inner_text(".folha"))
+    pg.click(".folha .perigo")
+    pg.wait_for_selector("#entrar form")
+    g = guardado()
+    ver("saiu: nada fica no celular", not g["pedacos"] and not g["arq"] and not g["fila"] and not pg.evaluate("caches.has('wv-capas')"), g)
+    ver("nenhum erro ao usar sem internet", not erros, erros[:4])
+    c.close()
+    # ---- pelo endereco http nao da: explica. E no computador o botao nem aparece
+    ad.post("/api/logout", headers=H)
+    c = b.new_context(**cel, service_workers="block")
+    c.add_init_script("Object.defineProperty(window,'isSecureContext',{value:false})")
+    pg = vigia(c.new_page())
+    entra(pg, "igor", "segredo1")
+    tela("album/%d" % mare)
+    pg.click("#album .acoes .baixar")
+    ver("pelo http, explica o endereco https", "https" in pg.inner_text(".folha") and pg.locator("[data-v]").count() == 0)
+    estado = c.storage_state()
+    c.close()
+    c = b.new_context(viewport={"width": 1280, "height": 760}, locale="pt-BR", service_workers="block", storage_state=estado)
+    pg = vigia(c.new_page())
+    pg.goto(u + "#/album/%d" % mare)
+    pg.wait_for_selector("#album .toca")
+    ver("no computador nao tem botao de baixar", pg.locator(".baixar").count() == 0)
+    tela("ajustes")
+    ver("nem a linha nos Ajustes", pg.locator(".baixados").count() == 0)
+    c.close()
+    sv.desliga()
 
 
 def vista(pg, u, v):
@@ -1143,6 +1520,7 @@ with sync_playwright() as p:
     q.wait_for_function("wv.som.tocando", timeout=9000)
     ver("movimento reduzido: disco parado e musica tocando", q.evaluate("wv.v.vel.x") == 0 and q.evaluate("wv.v.t") > 2)
     lados_e_tv(b)
+    offline(b)
     ver("nenhum erro na pagina", not ERR, ERR[:5])
     b.close()
 srv.shutdown()

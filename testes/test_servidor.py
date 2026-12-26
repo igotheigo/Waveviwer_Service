@@ -128,6 +128,11 @@ ver("ALAC sai como FLAC", r.status_code == 200 and r.data[:4] == b"fLaC" and r.m
 r2 = c.get("/api/som/%d" % det("Linha Zero")["lista"][0]["id"], headers={"Range": "bytes=0-3"})
 ver("ALAC convertido aceita pedacos", r2.status_code == 206 and r2.data == b"fLaC")
 ver("uma conversao so", len(list((T / "data/convertidas").iterdir())) == 1)
+marcas = []
+for _ in range(2):
+    marcas.append([c.get("/api/som/%d%s" % (det(n)["lista"][0]["id"], q1), headers={"Range": "bytes=0-9"}).headers["ETag"] for n, q1 in (("Linha Zero", ""), ("Linha Zero", "?leve=1"), ("Maré Baixa", "?leve=1"))])
+    time.sleep(1.1)
+ver("arquivo convertido tem sempre a mesma marca", marcas[0] == marcas[1] and len(set(marcas[0])) == 3, marcas)
 ver("musica que nao existe", c.get("/api/som/9999").status_code == 404)
 
 # ---- ouvir album
@@ -421,6 +426,83 @@ for k in range(500):
     v = [cores.contraste(rgb(p[a]), rgb(p[b])) for a, b in (("texto", "fundo"), ("texto2", "fundo"), ("no_forte", "forte"), ("forte", "fundo"))]
     pior = [min(a, b) for a, b in zip(pior, v)]
 ver("contraste em 500 capas: texto 7, secundario 4,5, botao 4,5, destaque 3", pior[0] >= 7 and pior[1] >= 4.5 and pior[2] >= 4.5 and pior[3] >= 3, [round(x, 2) for x in pior])
+
+# ---- baixar para ouvir sem internet: a versao mais leve e o que chega depois
+d0 = det("Maré Baixa")
+f0 = d0["lista"][0]
+ver("cada faixa diz o tamanho", f0["tam"] == len(orig) and d0["busca"] and d0["chegou"] > 0, f0["tam"])
+r = c.get("/api/som/%d?leve=1" % f0["id"], headers={"Range": "bytes=0-1023"})
+ver("versao mais leve: M4A, em pedacos", r.status_code == 206 and r.mimetype == "audio/mp4" and r.data[4:8] == b"ftyp" and "/" in r.headers["Content-Range"], (r.status_code, r.mimetype))
+mm = __import__("mutagen.mp4", fromlist=["MP4"]).MP4(__import__("io").BytesIO(c.get("/api/som/%d?leve=1" % f0["id"]).data))
+ver("versao mais leve: mesma duracao, AAC, sem etiqueta", abs(mm.info.length - f0["duracao"]) < 0.15 and mm.info.codec.startswith("mp4a") and not {"\xa9nam", "covr"} & set(mm.tags or {}), (mm.info.length, f0["duracao"]))
+perda = next(x for a in c.get("/api/albuns").json["albuns"] if a["nivel"] == "perda" for x in c.get("/api/albuns/%d" % a["id"]).json["lista"])
+ver("o que ja e comprimido vai como esta", c.get("/api/som/%d?leve=1" % perda["id"]).data == c.get("/api/som/%d" % perda["id"]).data and len(c.get("/api/som/%d?leve=1" % perda["id"]).data) == perda["tam"])
+ver("a original continua a original", c.get("/api/som/%d" % f0["id"]).data == orig)
+depois = lambda q, *itens: q.post("/api/depois", json={"itens": list(itens)}, headers=H)  # noqa: E731
+AI, AL = d0["id"], d0["lista"]
+AT = sum(x["duracao"] for x in AL)
+sql = lambda q, *a: [tuple(x) for x in sqlite3.connect(T / "data/waveviwer.db").execute(q, a)]  # noqa: E731
+eu = sql("SELECT id FROM users WHERE username='igor'")[0][0]
+c.delete("/api/escutas/%d" % AI, headers=H)
+sai = lambda: next((x["escuta"] for x in c.get("/api/lobby").json["ouvindo"] if x["id"] == AI), None)  # noqa: E731
+vz = lambda: (det("Maré Baixa")["escuta"] or {}).get("vezes", 0)  # noqa: E731
+v0 = vz()
+r = depois(c, {"tipo": "escuta", "album": AI, "faixa": AL[1]["id"], "pos": 2, "longe": AL[0]["duracao"] + 2, "ha": 3600, "desde": 4000})
+ver("ouvido sem internet chega depois", r.status_code == 200 and r.json["recusados"] == 0 and r.json["escutas"][str(AI)]["indice"] == 1 and abs(time.time() - 3600 - sai()["mexeu"]) < 5, r.json)
+c.put("/api/escutas/%d" % AI, json={"faixa": AL[2]["id"], "pos": 1, "longe": AL[0]["duracao"] + AL[1]["duracao"] + 1}, headers=H)
+depois(c, {"tipo": "escuta", "album": AI, "faixa": AL[0]["id"], "pos": 1, "longe": 1, "recomeca": True, "ha": 60})
+ver("aviso velho nao passa por cima do lugar novo", sai()["indice"] == 2, sai())
+depois(c, {"tipo": "tirar", "album": AI, "ha": 60})
+ver("tirar de Ouvindo, velho, nao tira o que voltou", sai() is not None)
+fim = {"tipo": "escuta", "album": AI, "faixa": AL[-1]["id"], "pos": AL[-1]["duracao"], "longe": AT, "terminou": True, "ha": 90, "desde": 900}
+depois(c, fim)
+ver("terminou sem internet: conta, mas o lugar mais novo fica", vz() == v0 + 1 and sai() and sai()["indice"] == 2, (vz(), v0))
+depois(c, fim)
+ver("a mesma leva duas vezes conta uma vez", vz() == v0 + 1)
+c.put("/api/escutas/%d" % AI, json={"faixa": AL[0]["id"], "pos": 0, "longe": 0, "recomeca": True}, headers=H)
+sqlite3.connect(T / "data/waveviwer.db", isolation_level=None).execute("UPDATE escutas SET mexeu=mexeu-5000, terminou=terminou-5000 WHERE album_id=?", (AI,))
+r = depois(c, dict(fim, ha=700, desde=1500, recomeca=True), {"tipo": "escuta", "album": AI, "faixa": AL[0]["id"], "pos": 2, "longe": 2, "recomeca": True, "ha": 300})
+ver("terminou e recomecou sem internet: conta e volta para Ouvindo", vz() == v0 + 2 and sai()["indice"] == 0 and sai()["longe"] == 2, sai())
+ver("fim com data certa no historico", any(abs(q - (time.time() - 700)) < 5 and abs(ini - (time.time() - 1500)) < 5 for ini, q in sql("SELECT comecou, quando FROM ouvidos WHERE user_id=? AND album_id=?", eu, AI)))
+r = depois(c, dict(fim, longe=3, ha=10), {"tipo": "tirar", "album": AI, "ha": 0})
+ver("nao da para terminar sem ouvir, e o recusado nao segura o resto", r.json["recusados"] == 1 and sai() is None, r.json)
+FI = AL[0]["id"]
+sqlite3.connect(T / "data/waveviwer.db", isolation_level=None).execute("DELETE FROM tocadas WHERE faixa_id=?", (FI,))
+um_a_um = [{"tipo": "tocada", "faixa": FI, "ha": 900}, {"tipo": "tocada", "faixa": FI, "ha": 500}]
+depois(c, *um_a_um), depois(c, *um_a_um)
+ver("mais ouvidas: conta cada vez, sem repetir a leva", sql("SELECT vezes FROM tocadas WHERE faixa_id=? AND user_id=?", FI, eu) == [(2,)])
+c.put("/api/notas", json={"tipo": "faixa", "alvo": FI, "nota": 4}, headers=H)
+depois(c, {"tipo": "nota", "de": "faixa", "alvo": FI, "nota": 1, "ha": 100}, {"tipo": "favorito", "de": "faixa", "alvo": FI, "sim": True, "ha": 100})
+f1 = det("Maré Baixa")["lista"][0]
+ver("nota velha nao troca a nova; favorito chega com a data dele", f1["nota"] == 4 and f1["favorito"] and abs(sql("SELECT quando FROM favoritos WHERE tipo='faixa' AND alvo=? AND user_id=?", str(FI), eu)[0][0] - time.time() + 100) < 5, f1)
+depois(c, {"tipo": "nota", "de": "faixa", "alvo": FI, "nota": 0, "ha": 0}, {"tipo": "favorito", "de": "faixa", "alvo": FI, "sim": False, "ha": 0})
+f1 = det("Maré Baixa")["lista"][0]
+ver("tirar nota e favorito sem internet", f1["nota"] == 0 and not f1["favorito"], f1)
+c.put("/api/onde/favoritos", json={"faixa": FI, "pos": 9}, headers=H)
+depois(c, {"tipo": "onde", "chave": "favoritos", "faixa": AL[1]["id"], "pos": 3, "ha": 100})
+o1 = c.get("/api/favoritos").json["onde"]
+depois(c, {"tipo": "onde", "chave": "favoritos", "faixa": AL[1]["id"], "pos": 3, "ha": 0})
+o2 = c.get("/api/favoritos").json["onde"]
+depois(c, {"tipo": "onde", "chave": "favoritos", "ha": 0})
+ver("onde parou numa lista: o mais novo ganha", (o1["faixa"], o2["faixa"], c.get("/api/favoritos").json["onde"]) == (FI, AL[1]["id"], None), (o1, o2))
+r = depois(c, "x", {"tipo": "escuta"}, {"tipo": "tocada", "faixa": [1], "ha": 1}, {"tipo": "escuta", "album": AI, "faixa": [2], "ha": 1}, {"tipo": "nota", "de": "faixa", "alvo": FI, "nota": 9, "ha": 1}, {"tipo": "outro", "ha": 1}, {"tipo": "tocada", "faixa": FI, "ha": -5}, {"tipo": "onde", "chave": "../1", "ha": 1})
+ver("itens tortos sao recusados sem derrubar nada", r.status_code == 200 and r.json["recusados"] == 8, r.json)
+ver("leva torta", c.post("/api/depois", json={"itens": "x"}, headers=H).status_code == 400 and c.post("/api/depois", json={"itens": [{}] * 501}, headers=H).status_code == 400)
+ver("sem conta nao entrega nada", ap.test_client().post("/api/depois", json={"itens": []}, headers=H).status_code == 401 and ap.test_client().get("/api/som/%d?leve=1" % FI).status_code == 401)
+antes_ana = ana.get("/api/lobby").json
+depois(ana, {"tipo": "tocada", "faixa": FI, "ha": 1})
+ver("o que uma pessoa ouviu nao mexe na outra", sql("SELECT vezes FROM tocadas WHERE faixa_id=? AND user_id=?", FI, eu) == [(2,)])
+
+# ---- a entrada na conta se renova uma vez por dia, nao a cada resposta (uma resposta atrasada desfazia o Sair)
+c9 = ap.test_client()
+with c.session_transaction() as s0, c9.session_transaction() as s9:
+    s9.update(s0)
+ver("resposta comum nao mexe na entrada", "Set-Cookie" not in c9.get("/api/lobby").headers)
+with c9.session_transaction() as s9:
+    s9["em"] = int(time.time()) - 90000
+ver("depois de um dia, renova", "Set-Cookie" in c9.get("/api/lobby").headers and "Set-Cookie" not in c9.get("/api/lobby").headers)
+c9.post("/api/logout", headers=H)
+ver("saiu, fica fora", c9.get("/api/lobby").status_code == 401)
 
 # ---- varias pessoas ao mesmo tempo
 erros = []

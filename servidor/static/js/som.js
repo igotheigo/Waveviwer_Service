@@ -5,10 +5,10 @@
      troca o disco e manda tocar (com a tela apagada, na hora).
    O mesmo aviso sai quando o album vira de lado ou passa para o disco 2 (cruza()).
    Dois <audio>: enquanto um toca, o outro ja carrega a proxima faixa, para a troca ser quase sem silencio. */
-import { api, aviso, espera, srcCapa } from './nucleo.js';
+import { S, api, aviso, espera, srcCapa } from './nucleo.js';
 
 const MUDO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
-const url = (f) => '/api/som/' + f.id;
+const url = (f) => S.local?.url(f.id) || '/api/som/' + f.id;            // baixada no celular: toca daqui
 
 class Som extends EventTarget {
   constructor() {
@@ -112,7 +112,7 @@ class Som extends EventTarget {
     api('PUT', '/api/escutas/' + this.album.id, corpo, saindo ? { keepalive: true } : {}).then(() => this.dispatchEvent(new Event('salvou'))).catch(() => { this.salvoEm = Date.now() - 6000; if (corpo.recomeca) this.recomeca = true; });
   }
   deuErro() {
-    const pos = this.pos, a = this.a; delete a.dataset.u; if (!this.querTocar && !a.error) return;
+    const pos = this.pos, a = this.a; if (a.dataset.u?.startsWith('blob:')) S.local?.ruim(this.faixa.id); delete a.dataset.u; if (!this.querTocar && !a.error) return;
     if (this.falhas++ < 4) { this.pendente = pos || null; this.muda({ esperando: this.querTocar }); clearTimeout(this.tenta); this.tenta = setTimeout(() => { if (this.a !== a || !this.album) return; this.carregar(pos); if (this.querTocar) this.tocar(); }, 1200 * this.falhas); return; }
     this.querTocar = this.tocando = false; this.muda({ esperando: false }); this.salvar(); this.dispatchEvent(new Event('travou'));
     aviso(`Não consegui tocar "${this.faixa.nome}".`, 'Tentar de novo', () => { this.falhas = 0; this.carregar(pos); this.tocar(); });

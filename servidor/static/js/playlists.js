@@ -2,6 +2,7 @@
 import { $, $$, Mola, Rastro, S, api, aviso, cartao, confirma, corDaBarra, daCapa, despinta, el, erroNaTela, esc, folha, ic, imgCapa, pinta, plural, relogio, srcCapa, tempo, urlCapa } from './nucleo.js';
 import { som } from './som.js';
 import { tocarLista } from './tocador.js';
+import { botaoBaixar } from './baixar.js';
 import { aprenderFavoritos, aprenderFaixas, coracao, ehFavorito, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
 
 const FIXAS = { favoritos: ['Favoritos', 'coracao', '/api/favoritos'], avaliadas: ['Avaliadas', 'estrela', '/api/avaliadas'], 'mais-ouvidas': ['Mais ouvidas', 'barras', '/api/mais-ouvidas'] };
@@ -19,8 +20,8 @@ const linhaDe = (p) => (p.id === 'favoritos' || p.id === 'avaliadas' ? plural(p.
 export async function telaPlaylists(raiz) {
   let d; try { d = await api('GET', '/api/playlists'); } catch (e) { if (!raiz.dataset.pronta) erroNaTela(raiz, e, () => telaPlaylists(raiz)); else aviso(e.message); return; } if (S.rota !== 'playlists') return;
   const c = (p, extra) => `<a class="cartao" href="#/playlist/${p.id}">${capaLista(p)}<b>${esc(p.nome)}</b><small>${esc(extra || linhaDe(p))}</small></a>`, y = raiz.scrollTop;
-  raiz.innerHTML = `<div class="miolo"><header class="cabeca"><h1>Playlists</h1><button type="button" class="redondo leve nova" aria-label="Criar playlist">${ic('mais')}</button></header>
-    <div class="fixas">${d.fixas.map((p) => c(p)).join('')}</div><h2>Suas playlists</h2>${d.minhas.length ? `<div class="grade">${d.minhas.map((p) => c(p, linhaDe(p) + (p.publica ? ', compartilhada' : ''))).join('')}</div>` : '<div class="convite"><p>Junte músicas de álbuns diferentes numa lista sua.</p><button type="button" class="bt forte nova">Criar playlist</button></div>'}
+  raiz.innerHTML = `<div class="miolo"><header class="cabeca"><h1>Playlists</h1>${d.fora ? '' : `<button type="button" class="redondo leve nova" aria-label="Criar playlist">${ic('mais')}</button>`}</header>
+    ${d.fora && !d.fixas.length && !d.minhas.length && !d.outras.length ? vazio('Nenhuma playlist baixada neste celular.') : ''}<div class="fixas">${d.fixas.map((p) => c(p)).join('')}</div>${d.fora && !d.minhas.length ? '' : '<h2>Suas playlists</h2>'}${d.minhas.length ? `<div class="grade">${d.minhas.map((p) => c(p, linhaDe(p) + (p.publica ? ', compartilhada' : ''))).join('')}</div>` : d.fora ? '' : '<div class="convite"><p>Junte músicas de álbuns diferentes numa lista sua.</p><button type="button" class="bt forte nova">Criar playlist</button></div>'}
     ${d.outras.length ? `<h2>De outras pessoas</h2><div class="grade">${d.outras.map((p) => c(p, `${linhaDe(p)}, de ${p.dono}`)).join('')}</div>` : ''}</div>`;
   raiz.dataset.pronta = 1; raiz.scrollTop = y; $$('.nova', raiz).forEach((b) => { b.onclick = () => novaPlaylist(); });
 }
@@ -69,6 +70,7 @@ function parteMusicas(parte, d, p, raiz) {
   parte.innerHTML = `${segue ? `<p class="onde">Música ${em + 1} de ${L.length}, ${esc((viva ? som.faixa : L[em]).nome)}</p>` : ''}<div class="acoes"><button type="button" class="bt forte toca">${ic('play')}<span>${viva ? 'Ver o disco' : segue ? 'Continuar' : 'Tocar'}</span></button><button type="button" class="redondo leve mistura" aria-label="Embaralhar">${ic('mistura')}</button><button type="button" class="redondo leve menu" aria-label="Mais opções">${ic('pontos')}</button></div>
     <div class="acoes arrumar" hidden><button type="button" class="bt forte pronto">Pronto</button><p class="dica">Arraste pela alça para mudar a ordem.</p></div>
     <ol class="lista-faixas soltas">${L.map((f, i) => `<li class="com-mais" data-id="${f.id}"><button type="button" class="tira" aria-label="Tirar ${esc(f.nome)}" hidden>${ic('limpa')}</button><button type="button" class="faixa" data-f="${f.id}">${imgCapa(f.alb, 'p', 'loading="lazy"')}<span><b>${esc(f.nome)}</b><small>${esc(f.artista || f.alb.artista)}, ${esc(f.alb.nome)}</small></span><span class="marcas">${f.vezes ? `<small>${f.vezes}x</small>` : notinha(notaDe('faixa', f.id))}</span></button>${fav ? '' : `<button type="button" class="redondo mais-faixa" aria-label="Opções de ${esc(f.nome)}">${ic('pontos')}</button>`}<button type="button" class="redondo alca" aria-label="Mover ${esc(f.nome)}. Use as setas para cima e para baixo" hidden>${ic('alca')}</button></li>`).join('')}</ol>`;
+  $('.mistura', parte).after(botaoBaixar('lista', p.id, p.nome, d, p.cores || p.capas[0]?.cores));
   if (fav) $$('.com-mais', parte).forEach((l, i) => l.append(coracao('faixa', L[i].id, L[i].nome, 'limpo'))); marcarLista(raiz);
   ouvirGosto($('.soltas', parte), (q) => { const l = q.tipo === 'faixa' && q.campo === 'nota' && $(`li[data-id="${q.id}"] .marcas`, parte); if (l && p.id !== 'mais-ouvidas') l.innerHTML = notinha(notaDe('faixa', q.id)); });
   const toca = (l, op) => tocarLista(l, { nome: p.nome, lugar, ...op });

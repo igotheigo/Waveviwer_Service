@@ -17,6 +17,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - [x] Playlists (versão 3)
 - [x] Disco 1 e 2 (versão 4); interface própria da TV (versão 5)
 - [x] Vitrine na aba Álbuns (versão 6)
+- [x] Baixar álbuns e playlists para ouvir sem internet, no celular (versão 7)
 - [ ] Tocadores novos: 8 ideias desenhadas, esperando ele escolher
 - [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
 - [ ] Letra das músicas (25/12: o Igor não está pensando nisso por enquanto)
@@ -131,3 +132,14 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Achado: sombra solta aparecia cortada nas beiradas no tema claro; agora é pintada na capa de baixo.
 - Peso na TV, medido aqui com o processador 6 vezes mais lento e sem placa de vídeo: 20 setas dão 2,7 s de trabalho na vitrine e 1,0 s na grade. Por tecla só andam o trilho, a capa que abre e o nome.
 - NÃO verificado em aparelho real: fluidez no Moto G56 e na Mi Box.
+
+### 26/12/2026 - versão 7: ouvir sem internet
+- Pedido do Igor: baixar álbuns e playlists para ouvir offline; ele acha útil só no celular. Na TV e no computador o botão não aparece.
+- Botão na página do álbum e da playlist (as fixas também). Ele pergunta: original ou mais leve (M4A de 256 kbps, feita no servidor), com o tamanho de cada uma. Se tudo já é comprimido, baixa direto.
+- Escolhas do Claude: a música baixada toca do celular mesmo com internet; playlist baixada acompanha as mudanças (na rede do celular espera a pessoa mandar); música repetida ocupa um lugar só; sair da conta apaga tudo, com aviso; lista e espaço em Ajustes; filtro "Baixados" na aba Álbuns.
+- As músicas vêm em pedaços de 4 MB e continuam de onde pararam. A tela fica acesa enquanto baixa, porque com ela apagada o Android costuma parar a página.
+- Sem conexão (sem rede, Tailscale desligado, servidor fora ou rede que não responde) o app abre com o que está baixado. Lugar, notas, favoritos, ajustes e músicas ouvidas ficam numa fila e vão para o servidor quando a conexão volta; se outro aparelho ouviu depois, o lugar dele fica.
+- Achados nos testes: o arquivo convertido mudava de marca (ETag) a cada pedido, e o download de faixa grande recomeçava sem parar; uma resposta atrasada devolvia a entrada na conta de quem acabava de sair (já existia antes); o título "Álbuns" quebrava em duas linhas em tela de 390.
+- Medido aqui: a versão mais leve leva cerca de 10 s por música de 4 minutos para ficar pronta no servidor.
+- Sem https o navegador não guarda nada: pelo endereço http o botão explica isso.
+- NÃO verificado em aparelho real: Hermit e Chrome do Moto G56 (espaço que o Android libera, tela acesa durante o download, tocar baixada com a tela apagada).

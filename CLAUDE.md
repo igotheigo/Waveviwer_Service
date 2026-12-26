@@ -21,4 +21,10 @@
     - lista e grade só criam o que está perto do foco; o foco anda por fileiras, sem medir a página.
     - Mudou o braço em `braco.js`? Rode `python ferramentas/assar_braco.py` para refazer as imagens do braço da TV.
 17. A chave que assina o APK nunca vai para o repositório. Atualização do app precisa da mesma chave (cópia no Projeto: `waveviwer/apk-chave-assinatura.txt`).
-18. **A aba Álbuns é uma vitrine**, com a grade como opção: tela em pé, capas viradas para trás e letras na direita; tela deitada (TV, computador, celular de lado), capas de lado e letras embaixo. As letras seguem sempre o sentido em que os álbuns andam. Só existem na página as capas à vista.
+18. **A aba Álbuns é uma vitrine**, com a grade como opção: tela em pé, capas viradas para trás e letras na direita; tela deitada (TV, computador, celular de lado), capas de lado e letras embaixo. As letras seguem sempre o sentido em que os álbuns andam. Só existem na página as capas à vista. Com 5 álbuns ou menos (filtro, só os baixados), grade.
+19. **Baixar é só no celular** (toque), nunca na TV nem no computador. O que vale para isso:
+    - Sem internet valem as mesmas regras do Ouvir álbum (regra 2) e o lugar não se perde: fila no aparelho e `/api/depois`, onde o lugar mais novo ganha e a mesma leva duas vezes não muda nada.
+    - A versão mais leve nunca aparece com a qualidade da original.
+    - Pedido novo de gravar algo que faça sentido sem internet entra em `naFila` e no `/api/depois`; tela nova que precise abrir sem internet entra em `ler`.
+    - O que está baixado é de quem está na conta: sair apaga tudo.
+    - Arquivo entregue em pedaços precisa de marca (ETag) estável; se ela muda, o download recomeça.

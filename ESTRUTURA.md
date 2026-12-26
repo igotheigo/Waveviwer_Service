@@ -1,11 +1,11 @@
 # Onde fica cada coisa
 
-**servidor/app.py** - rotas (Flask + SQLite): contas e ADM, lobby, álbuns, busca, favoritos e notas, playlists, mais ouvidas, som com pedaços (Range), onde cada um parou, `--nova-senha`.
+**servidor/app.py** - rotas (Flask + SQLite): contas e ADM, lobby, álbuns, busca, favoritos e notas, playlists, mais ouvidas, som com pedaços (Range; `?leve=1` = M4A de 256 kbps para baixar), onde cada um parou, `/api/depois` (o que foi feito sem internet, com data; o mais novo ganha), `--nova-senha`.
 **servidor/biblioteca.py** - lê a pasta: etiquetas (`_etiquetas`), nome de arquivo do Bandcamp (`_do_nome`), qualidade (`nivel`), junção em álbuns (`agrupar`), capas, e a varredura (a cada 15 min ou pelo botão).
 **servidor/cores.py** - as cores de cada álbum a partir da capa, em OKLCH.
 Nota é gravada em meias estrelas (1 a 10). Favorito de artista usa o nome sem acento (`albuns.ordem`).
 Disco de cada faixa: `faixas.disco` é o que a etiqueta diz; `faixas.disco_certo` é o que vale (`disco_de` e `agrupar` descobrem pela pasta, arquivo ou nome do álbum).
-Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertidas/` (FLAC feito de ALAC, AIFF, WMA..., até 4 GB).
+Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertidas/` (FLAC feito de ALAC, AIFF, WMA..., e M4A da versão mais leve; até 4 GB, saem as mais paradas).
 
 **servidor/static/js/**
 - `mola.js` - molas, impulso, resistência na borda
@@ -16,11 +16,15 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `tv.js` - só a escolha "Modo TV" dos Ajustes e o Voltar do app Android num celular. Quem manda a TV para `/tv/` é o começo do `index.html`
 - `som.js` - motor de som: modos `album`, `solta` e `lista` (playlists; cada faixa traz o disco dela em `alb`; `lugar` = onde guardar o ponto em que parou), dois `<audio>` para emendar as faixas, tela de bloqueio, gravação do lugar
 - `gosto.js` - favoritos e notas: memória no aparelho, envio (com volta se o servidor recusar), coração, estrelas, folha da música. Avisa todo mundo pelo evento `wv-gosto`
+- `baixados.js` - o que está baixado no celular: músicas em pedaços no IndexedDB (`wv-baixados`), fila do que foi feito sem internet, respostas no lugar do servidor. O resto do app fala com ele por `S.local`, que só existe quando há algo baixado: `api()` e `som.js` perguntam ali primeiro. Eventos `wv-baixados` (andamento) e `wv-rede` (a conexão voltou)
+- `baixar.js` - as telas disso: botão, folhas, lista nos Ajustes, aviso de sem conexão
 - `playlists.js` - aba Playlists, página de cada uma, arrumar a ordem, foto, "Pôr em uma playlist"
 - `tocador.js` - tela do toca-discos e barrinha; liga `som.js` a `vitrola.js`
 - `app.js` - rotas (`#/`, `#/albuns`, `#/artista/NOME`, `#/album/ID`, `#/playlists`, `#/playlist/ID` (ID número ou `favoritos`, `avaliadas`, `mais-ouvidas`), `#/tocando`, `#/ajustes`, `#/contas`), lobby, biblioteca, página do álbum
 - `ajustes.js` - entrar, ajustes, biblioteca (ADM), contas (ADM)
 - `nucleo.js` - pedidos, avisos, folhas, ícones, formatos, `pinta` (cores do álbum em qualquer pedaço da tela)
+
+**servidor/static/sw.js** - guarda a casca do app (rede primeiro, cópia quando a rede falta ou trava) e entrega as capas dos baixados (cache `wv-capas`, que o `baixados.js` enche)
 
 **servidor/static/css/** - `base.css`, `telas.css`, `tocador.css`, `vitrola.css`
 

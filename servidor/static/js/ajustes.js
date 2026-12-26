@@ -3,6 +3,8 @@ import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, confirma, el, esc, folha, gu
 import { som } from './som.js';
 import { Vitrola } from './vitrola.js';
 import { escolhaTV, escolherTV } from './tv.js';
+import { linhaBaixados, podeSair } from './baixar.js';
+import { apagarTudo, entregar, pendentes } from './baixados.js';
 
 const campo = (nome, id, extra = '') => `<label class="campo"><span>${nome}</span><input id="${id}" name="${id}" autocapitalize="none" spellcheck="false" required ${extra}></label>`;
 async function enviarForm(f, fn) {             // erro aparece junto do formulario, e o botao trava enquanto envia
@@ -33,18 +35,19 @@ export function telaAjustes(raiz) {
   raiz.innerHTML = `<div class="miolo estreito"><header class="cabeca"><h1>Ajustes</h1></header>
     <h2>Toca-discos</h2><section class="grupo">${seg('visao', 'Visão', [['deitada', '45 graus'], ['topo', 'De cima']], p.visao || 'deitada')}${seg('disco', 'Disco', [['capa', 'Capa inteira'], ['preto', 'Vinil preto']], p.disco || 'capa')}${seg('giro', 'Giro', [['calmo', 'Calmo'], ['real', '33 rpm']], p.giro || 'calmo')}${seg('braco', 'Braço', [['curvo', 'Curvo'], ['reto', 'Reto']], p.braco || 'curvo')}${seg('lados', 'Virar o disco', [['nao', 'Não'], ['sozinho', 'Sozinho'], ['eu', 'Eu viro']], p.lados || 'nao', 'Só nos álbuns que têm disco 1 e disco 2: no fim de um, o disco vira para o outro. Com "Eu viro", o toca-discos espera você; fechado, vira sozinho.')}${chave('som_agulha', 'Som da agulha', p.som_agulha !== false)}</section>
     <h2>Aparência</h2><section class="grupo">${seg('tema', 'Tema', [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']], p.tema || 'auto')}${chave('reduz_movimento', 'Reduzir movimento', p.reduz_movimento, 'O disco aparece no prato, sem a animação')}${chave('reduz_transparencia', 'Reduzir transparência', p.reduz_transparencia)}</section>
-    <h2>Neste aparelho</h2><section class="grupo">${seg('tv', 'Modo TV', [['auto', 'Automático'], ['sim', 'Ligado'], ['nao', 'Desligado']], escolhaTV(), 'Outra tela, feita para o controle remoto: setas, OK e Voltar. No automático, abre sozinha na TV.')}${window.WaveApp ? `<button type="button" class="linha servidor"><span>Trocar o endereço do servidor<small>${esc(window.WaveApp.endereco())}</small></span>${ic('dir')}</button>` : ''}</section>
+    <h2>Neste aparelho</h2><section class="grupo aparelho">${seg('tv', 'Modo TV', [['auto', 'Automático'], ['sim', 'Ligado'], ['nao', 'Desligado']], escolhaTV(), 'Outra tela, feita para o controle remoto: setas, OK e Voltar. No automático, abre sozinha na TV.')}${window.WaveApp ? `<button type="button" class="linha servidor"><span>Trocar o endereço do servidor<small>${esc(window.WaveApp.endereco())}</small></span>${ic('dir')}</button>` : ''}</section>
     ${u.is_admin ? `<h2>Biblioteca</h2><section class="grupo bib"><p class="dica">Carregando</p></section>` : ''}
     <h2>${esc(u.username)}</h2><section class="grupo">${u.is_admin ? `<a class="linha" href="#/contas"><span>Contas de quem usa</span>${ic('dir')}</a>` : ''}<button type="button" class="linha senha"><span>Trocar minha senha</span>${ic('dir')}</button><button type="button" class="linha perigo sair"><span>Sair</span></button></section></div>`;
   $$('.seg', raiz).forEach((s) => { s.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; $$('button', s).forEach((q) => q.setAttribute('aria-checked', q === b)); if (s.dataset.s === 'tv') { escolherTV(b.dataset.v); return; } guardarPrefs({ [s.dataset.s]: b.dataset.v }); dispatchEvent(new Event('wv-prefs-vitrola')); }; });
   $$('[data-k]', raiz).forEach((i) => { i.onchange = () => guardarPrefs({ [i.dataset.k]: i.checked }); });
   if (u.is_admin) biblioteca($('.bib', raiz));
+  $('.aparelho', raiz).prepend(linhaBaixados());
   const sv = $('.servidor', raiz); if (sv) sv.onclick = () => window.WaveApp.trocar();
   $('.senha', raiz).onclick = () => {
     const f = el(`<form class="pilha"><input hidden autocomplete="username" value="${esc(u.username)}">${campo('Senha atual', 'old', 'type="password" autocomplete="current-password"')}${campo('Senha nova', 'new', 'type="password" autocomplete="new-password" minlength="6"')}<p class="erro" role="alert"></p><button class="bt forte">Trocar senha</button></form>`), x = folha({ titulo: 'Trocar minha senha', corpo: f });
     f.onsubmit = (e) => { e.preventDefault(); enviarForm(f, async () => { await api('POST', '/api/me/password', { old: f.old.value, new: f.new.value }); x.fechar(); aviso('Senha trocada. Os outros aparelhos vão pedir a senha nova.'); }); };
   };
-  $('.sair', raiz).onclick = async () => { som.parar(); try { await api('POST', '/api/logout'); } catch { /* sai mesmo assim */ } location.hash = '#/'; location.reload(); };
+  $('.sair', raiz).onclick = async () => { if (!await podeSair()) return; som.parar(); if (pendentes()) await entregar(); await apagarTudo(); try { await api('POST', '/api/logout'); } catch { /* sai mesmo assim */ } location.hash = '#/'; location.reload(); };
 }
 async function biblioteca(cx) {
   let b; try { b = await api('GET', '/api/admin/biblioteca'); } catch (e) { cx.innerHTML = `<p class="dica">${esc(e.message)}</p>`; return; } if (!cx.isConnected) return;

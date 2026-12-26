@@ -1,5 +1,5 @@
 /* Liga as telas (rotas) e desenha o lobby, a biblioteca e a pagina do album. */
-import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, guardarPrefs, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
+import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, espera, faltam, folha, formato, guardarPrefs, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
 import { abre, escutaViva, fecha, montarTocador, reiniciarTocador, tocarAlbum, tocarSolta, voltarAoDisco } from './tocador.js';
 import { som } from './som.js';
 import { Vitrine, letraDe } from './vitrine.js';
@@ -8,6 +8,8 @@ import { porEmPlaylist, telaPlaylist, telaPlaylists } from './playlists.js';
 import { aprenderAlbum, aprenderBiblioteca, coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
 import { telaAjustes, telaContas, telaEntrar } from './ajustes.js';
 import { montarPonte } from './tv.js';
+import { abrirBaixados, baixado, chaveDe, conferirDono, conexao, depoisDeAbrir, dizerEmUso, entregar, pendentes } from './baixados.js';
+import { botaoBaixar, montarSemRede } from './baixar.js';
 
 S.passos = 0;
 const telas = ['entrar', 'lobby', 'albuns', 'album', 'playlists', 'playlist', 'ajustes', 'contas'], onde = {}, rolou = {};
@@ -21,16 +23,17 @@ async function telaLobby(raiz) {
   if (S.rota !== 'lobby') return;
   for (const a of d.ouvindo) Object.assign(a.escuta, escutaViva(a.id)); const vivo = d.ouvindo.findIndex((a) => a.escuta.viva); if (vivo > 0) d.ouvindo.unshift(...d.ouvindo.splice(vivo, 1));
   const [h, ...outros] = d.ouvindo, t = d.sugestao, x = h || t; let html = '';
-  const falta = (e) => faltam(e.total - e.ouvido), assin = JSON.stringify([d.ouvindo.map((a) => a.id), !h && t && t.id, d.novos.map((a) => a.id), d.ouvidos.map((a) => [a.id, a.vezes]), d.lendo, d.aviso]);
+  const falta = (e) => faltam(e.total - e.ouvido), assin = JSON.stringify([d.ouvindo.map((a) => a.id), !h && t && t.id, d.novos.map((a) => a.id), d.ouvidos.map((a) => [a.id, a.vezes]), (d.baixados || []).map((a) => a.id), d.lendo, d.aviso, d.fora]);
   raiz.dados = d; if (raiz.dataset.assin === assin && raiz.dataset.pronta) { numerosLobby(raiz); return; }       // mesmos albuns: so mudam os numeros, e o disco segue girando
   raiz.dataset.assin = assin;
   if (x) html += `<section class="destaque" data-id="${x.id}"><div class="peca"><a href="#/album/${x.id}" class="capa" aria-label="Ver ${esc(x.nome)}">${imgCapa(x, 'g')}</a><i class="saindo" style="background-image:url(&quot;${esc(srcCapa(x, 'g'))}&quot;);animation-delay:-${((performance.now() / 1000) % 14).toFixed(3)}s"></i></div>
     <div class="conta"><h1>${h ? 'Ouvindo' : 'Que tal este?'}</h1><h2>${esc(x.nome)}</h2><p class="de">${esc(x.artista)}</p>
     ${h ? `<div class="barra-album" role="img" aria-label="${Math.round((h.escuta.ouvido / h.escuta.total) * 100)}% ouvido"><i style="width:${(h.escuta.ouvido / h.escuta.total) * 100}%"></i></div><p class="onde">Faixa ${h.escuta.indice + 1} de ${h.faixas}, ${esc(h.escuta.faixa_nome)}<br>${falta(h.escuta)}</p>` : `<p class="onde">${plural(x.faixas, 'faixa', 'faixas')}, ${tempo(x.duracao)}</p>`}
     <div class="acoes"><button type="button" class="bt forte toca">${ic('play')}<span>${h ? (h.escuta.viva ? 'Ver o disco' : 'Continuar') : 'Ouvir álbum'}</span></button>${h ? `<button type="button" class="redondo leve mais" aria-label="Mais opções de ${esc(h.nome)}">${ic('pontos')}</button>` : ''}</div></div></section>`;
-  else html += `<div class="vazio">${d.lendo ? '<h2>Lendo suas músicas</h2><p>Na primeira vez isso leva alguns minutos. Os álbuns vão aparecendo aqui.</p>' : `<h2>Nenhum álbum ainda</h2><p>${d.aviso ? esc(d.aviso) : 'Coloque músicas na pasta e elas aparecem aqui.'}</p>`}</div>`;
+  else html += `<div class="vazio">${d.fora ? `<h2>Sem conexão</h2><p>${esc(d.aviso)}</p>` : d.lendo ? '<h2>Lendo suas músicas</h2><p>Na primeira vez isso leva alguns minutos. Os álbuns vão aparecendo aqui.</p>' : `<h2>Nenhum álbum ainda</h2><p>${d.aviso ? esc(d.aviso) : 'Coloque músicas na pasta e elas aparecem aqui.'}</p>`}</div>`;
   const trilho = (titulo, itens) => (itens.length ? `<section class="trilho"><h2>${titulo}</h2><div class="corre">${itens.join('')}</div></section>` : '');
   html += trilho('Também ouvindo', outros.map((a) => `<div class="cartao andamento" data-id="${a.id}"><button type="button" class="capa toca" aria-label="Continuar ${esc(a.nome)}">${imgCapa(a, 'p')}<i class="aqui">${ic('play')}</i><i class="quanto"><i style="width:${(a.escuta.ouvido / a.escuta.total) * 100}%"></i></i></button><div class="linha2"><span><b>${esc(a.nome)}</b><small>${falta(a.escuta)}</small></span><button type="button" class="redondo mais" aria-label="Mais opções de ${esc(a.nome)}">${ic('pontos')}</button></div></div>`));
+  if (d.baixados) html += trilho('Baixados neste celular', d.baixados.map((a) => cartao(a)));
   html += trilho('Chegaram agora', d.novos.map((a) => cartao(a))) + trilho('Já ouvidos', d.ouvidos.map((a) => cartao(a, a.vezes > 1 ? `${a.vezes} vezes` : a.artista)));
   const y = raiz.scrollTop, novo = el(`<div class="rolo-lobby">${html}</div>`), dest = $('.destaque', novo); if (dest) pinta(dest, x.cores);      // pinta antes de entrar na tela: sem piscar
   raiz.replaceChildren(novo); raiz.scrollTop = raiz.dataset.pronta ? y : 0; raiz.dataset.pronta = 1;
@@ -75,15 +78,15 @@ async function telaAlbuns(raiz) {
   }
   const plano = (s) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function mostrar() {
-    if (!todos) return; const ps = plano(F.texto).split(/\s+/).filter(Boolean), base = todos.filter((a) => (!F.artista || a.artista === F.artista) && ps.every((p) => a.busca.includes(p))), n = {}; for (const a of base) n[a.nivel] = (n[a.nivel] || 0) + 1;
+    if (!todos) return; const ps = plano(F.texto).split(/\s+/).filter(Boolean), base = todos.filter((a) => (!F.artista || a.artista === F.artista) && ps.every((p) => a.busca.includes(p))), n = {}, aqui = (a) => baixado(chaveDe('album', a.id)); for (const a of base) n[a.nivel] = (n[a.nivel] || 0) + 1; if (S.local && conexao()) n.aqui = base.filter(aqui).length;
     if (F.nivel && !n[F.nivel] && !ps.length) F.nivel = '';
     $('h1', raiz).textContent = F.artista || 'Álbuns'; const cx = $('.do-artista', raiz), dono = F.artista && todos.find((a) => a.artista === F.artista); raiz.classList.toggle('de-artista', !!dono);
     if (cx.dataset.a !== (dono ? dono.ordem : '')) { cx.dataset.a = dono ? dono.ordem : ''; cx.replaceChildren(...(dono ? [coracao('artista', dono.ordem, dono.artista)] : [])); }
-    $('.filtros', raiz).innerHTML = [['', 'Todos', base.length], ...['hires', '24bits', 'cd', 'perda'].map((k) => [k, NIVEL[k], n[k] || 0])].filter((x) => x[2] || !x[0]).map(([k, t, q]) => `<button type="button" data-n="${k}" aria-pressed="${F.nivel === k}">${t}<small>${q.toLocaleString('pt-BR')}</small></button>`).join('');
-    const l = base.filter((a) => !F.nivel || a.nivel === F.nivel), o = { chegou: (a, b) => b.chegou - a.chegou || b.id - a.id, ano: (a, b) => b.ano - a.ano || a.ordem.localeCompare(b.ordem), nome: (a, b) => a.busca.localeCompare(b.busca), nota: (a, b) => notaDe('album', b.id) - notaDe('album', a.id) }[F.ordem]; if (o) l.sort(o);
+    $('.filtros', raiz).innerHTML = [['', 'Todos', base.length], ['aqui', 'Baixados', n.aqui || 0], ...['hires', '24bits', 'cd', 'perda'].map((k) => [k, NIVEL[k], n[k] || 0])].filter((x) => x[2] || !x[0]).map(([k, t, q]) => `<button type="button" data-n="${k}" aria-pressed="${F.nivel === k}">${t}<small>${q.toLocaleString('pt-BR')}</small></button>`).join('');
+    const l = base.filter((a) => !F.nivel || (F.nivel === 'aqui' ? aqui(a) : a.nivel === F.nivel)), o = { chegou: (a, b) => b.chegou - a.chegou || b.id - a.id, ano: (a, b) => b.ano - a.ano || a.ordem.localeCompare(b.ordem), nome: (a, b) => a.busca.localeCompare(b.busca), nota: (a, b) => notaDe('album', b.id) - notaDe('album', a.id) }[F.ordem]; if (o) l.sort(o);
     const sub = (a) => (F.ordem === 'nota' ? (notaDe('album', a.id) ? `★ ${numero(notaDe('album', a.id))} · ${a.artista}` : a.artista) : F.artista ? String(a.ano || '') : a.artista + (F.ordem === 'ano' && a.ano ? `, ${a.ano}` : ''));
-    // vitrine ou grade, a escolha da pessoa. Procurando algo ou na pagina de um artista sao poucos albuns: sempre grade
-    const quer = prefs().vista !== 'grade', vit = quer && !ps.length && !F.artista && l.length > 0, bv = $('.vista', raiz), vt = $('.vt', raiz); bv.hidden = !!F.artista || !todos.length; bv.innerHTML = ic(quer ? 'grade' : 'vitrine'); bv.setAttribute('aria-label', quer ? 'Ver em grade' : 'Ver em vitrine'); bv.title = quer ? 'Grade' : 'Vitrine';
+    // vitrine ou grade, a escolha da pessoa. Procurando algo, na pagina de um artista ou com poucos albuns (filtro, so os baixados): sempre grade
+    const quer = prefs().vista !== 'grade', vit = quer && !ps.length && !F.artista && l.length > 5, bv = $('.vista', raiz), vt = $('.vt', raiz); bv.hidden = !!F.artista || !todos.length || (l.length < 6 && !ps.length); bv.innerHTML = ic(quer ? 'grade' : 'vitrine'); bv.setAttribute('aria-label', quer ? 'Ver em grade' : 'Ver em vitrine'); bv.title = quer ? 'Grade' : 'Vitrine';
     raiz.classList.toggle('com-vitrine', vit); vt.hidden = !vit; $('.grade', raiz).hidden = vit; if (vit) { $('.grade', raiz).innerHTML = ''; raiz.vitrine.por(l, { sub, chave: `${F.ordem}|${F.nivel}|`, letra: F.ordem === 'artista' ? (a) => letraDe(a.ordem) : F.ordem === 'nome' ? (a) => letraDe(a.busca) : null }); return; }
     $('.grade', raiz).innerHTML = l.map((a) => cartao(a, sub(a))).join('') || `<p class="dica nada">${todos.length ? 'Nenhum álbum com isso.' : 'Nenhum álbum ainda.'}</p>`;
   }
@@ -122,7 +125,7 @@ async function telaAlbum(raiz) {
     <section class="nota-album" aria-label="Sua nota"><h2>Sua nota</h2><div class="aqui"></div><p class="dica media"></p></section>
     ${blocoQualidade(a)}
     <h2>Faixas</h2><ol class="lista-faixas">${a.lista.map((f, i) => `${tituloParte(tits[i])}<li class="com-mais"><button type="button" data-i="${i}" data-f="${f.id}"><i>${f.n || i + 1}</i><span><b>${esc(f.nome)}</b>${(f.artista && f.artista !== a.artista) || misto ? `<small>${[f.artista !== a.artista ? esc(f.artista) : '', misto ? (f.bits ? `${formato(f)} ${f.bits}/${khz(f.hz)}` : `${formato(f)} ${f.kbps}`) : ''].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="marcas" data-m="${i}">${marcasDe(f)}</span><small>${relogio(f.duracao)}</small></button><button type="button" class="redondo mais-faixa" data-mais="${i}" aria-label="Nota e favorito de ${esc(f.nome)}">${ic('pontos')}</button></li>`).join('')}</ol></div></div>`;
-  $('.acoes .toca', raiz).after(coracao('album', a.id, a.nome)); $('.nota-album .aqui', raiz).append(estrelas('album', a.id, `Nota de ${a.nome}`)); $('.media', raiz).innerHTML = mediaDe(a);
+  $('.acoes .toca', raiz).after(coracao('album', a.id, a.nome), botaoBaixar('album', a.id, a.nome, a, a.cores)); $('.nota-album .aqui', raiz).append(estrelas('album', a.id, `Nota de ${a.nome}`)); $('.media', raiz).innerHTML = mediaDe(a);
   ouvirGosto($('.pag-album', raiz), (d) => { if (d.tipo !== 'faixa') return; const i = a.lista.findIndex((f) => f.id === d.id); if (i < 0) return; $(`[data-m="${i}"]`, raiz).innerHTML = marcasDe(a.lista[i]); $('.media', raiz).innerHTML = mediaDe(a); });
   raiz.scrollTop = y; marcar(raiz);
   $('.toca', raiz).onclick = async () => { if (escutaViva(id)) { voltarAoDisco(); return; } som.liberar(); let b = a; try { b = await abrirAlbum(id); } catch { /* usa o que ja tem */ } tocarAlbum(b, { de: daCapa($('.capa', raiz)) }); };
@@ -146,12 +149,13 @@ function ir() {
   for (const t of telas) onde[t].hidden = t !== r; $$('#barra [data-r]').forEach((a) => { if (a.dataset.r === r || (r === 'album' && a.dataset.r === 'albuns') || (r === 'playlist' && a.dataset.r === 'playlists') || (r === 'contas' && a.dataset.r === 'ajustes')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   corDaBarra(r === 'lobby' ? S.corLobby : ''); if (mudou && r !== 'album' && r !== 'playlist') onde[r].scrollTop = rolou[r] || 0; FAZ[r](onde[r]);
 }
-function entrou() { $('#barra').hidden = false; aplicarPrefs(); ir(); }
+async function entrou() { await conferirDono(S.user); if (pendentes() && conexao()) await Promise.race([entregar(), espera(4000)]); $('#barra').hidden = false; aplicarPrefs(); ir(); depoisDeAbrir(); }
 async function comecar() {
-  for (const t of telas) onde[t] = $('#' + t); aplicarPrefs();
-  let s; try { s = await api('GET', '/api/state'); } catch (e) { onde.lobby.hidden = false; erroNaTela(onde.lobby, e, () => location.reload()); return; } finally { $('#carregando').remove(); }
-  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini')); montarPonte();
+  for (const t of telas) onde[t] = $('#' + t); aplicarPrefs(); await abrirBaixados();
+  let s; try { s = await api('GET', '/api/state', undefined, S.local ? { limite: 5000 } : {}); } catch (e) { onde.lobby.hidden = false; erroNaTela(onde.lobby, e, () => location.reload()); return; } finally { $('#carregando').remove(); }
+  S.user = s.user; aplicarPrefs(); montarTocador($('#tocador'), $('#mini')); montarPonte(); montarSemRede($('#pe')); dizerEmUso((u) => som.els.some((a) => a.dataset.u === u));
   addEventListener('hashchange', () => { S.passos++; ir(); }); addEventListener('wv-tema', () => corDaBarra(S.rota === 'lobby' ? S.corLobby : ''));
+  addEventListener('wv-rede', () => { if (S.user && S.rota && S.rota !== 'ajustes' && S.rota !== 'contas') FAZ[S.rota](onde[S.rota]); });
   addEventListener('wv-saiu', () => { som.parar(); location.reload(); });
   let t = 0; som.addEventListener('salvou', () => { clearTimeout(t); t = setTimeout(() => { if (S.rota === 'lobby') telaLobby(onde.lobby); else if (S.rota === 'album' && som.modo === 'album' && !numerosAlbum(onde.album)) telaAlbum(onde.album); }, 400); });
   let seg = 0; som.addEventListener('tempo', () => { const s = Math.floor(som.noAlbum); if (s === seg || som.modo !== 'album') return; seg = s; if (S.rota === 'lobby') numerosLobby(onde.lobby); else if (S.rota === 'album') numerosAlbum(onde.album); }); som.addEventListener('mudou', () => { if (S.rota === 'album') marcar(); });

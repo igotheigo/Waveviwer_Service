@@ -12,6 +12,7 @@ Serviço de música feito para ouvir **álbuns inteiros**, com um toca-discos na
 - **Playlists:** três fixas, que não se apagam (Favoritos, Avaliadas e Mais ouvidas), e as que a pessoa cria: música ou álbum inteiro, ordem arrumada com o dedo, foto na capa, compartilhar com as outras contas. Cada música toca com o disco dela, em troca rápida, e a playlist lembra onde parou.
 - **Favoritos:** álbum, música e artista, dentro de Playlists.
 - **Notas:** 5 estrelas com meia, para álbum e para música. O app pergunta a nota quando o álbum termina e mostra ao lado a média das músicas. Só a própria pessoa vê.
+- **Ouvir sem internet (celular):** o botão de baixar fica na página de cada álbum e playlist, na qualidade original ou numa versão mais leve (M4A de 256 kbps). Sem conexão, o app abre só com o que está baixado, e o que você ouviu, favoritou e avaliou chega ao servidor quando a conexão volta. Só funciona pelo endereço https.
 - **Qualidade à vista:** formato (FLAC, MP3, M4A...), bits, kHz ou kbps, e aviso de Hi-Res.
 
 | Selo | Regra |

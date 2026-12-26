@@ -1,7 +1,7 @@
 /* Lobby, biblioteca, album, ajustes e a barra de baixo. */
-:root{--pe:5.6rem}.com-mini{--pe:9.9rem}
+:root{--pe:5.6rem}.com-mini{--pe:9.9rem}.sem-rede body{--pe:8.9rem}.sem-rede .com-mini{--pe:13.1rem}
 .miolo{max-width:76rem;margin:0 auto;padding:calc(1.1rem + env(safe-area-inset-top)) 1.15rem calc(var(--pe) + 1.5rem + env(safe-area-inset-bottom))}.miolo.estreito{max-width:36rem}
-.cabeca{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.9rem}.cabeca h1{flex:1;font-size:clamp(2.1rem,7vw,2.8rem);letter-spacing:-.03em;overflow-wrap:anywhere}
+.cabeca{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.9rem}.cabeca h1{flex:1;font-size:clamp(2.1rem,7vw,2.8rem);letter-spacing:-.03em;overflow-wrap:break-word}.de-artista .cabeca h1{overflow-wrap:anywhere}
 .miolo>h2{font-size:1.02rem;font-weight:650;letter-spacing:-.005em;margin:1.7rem 0 .55rem .2rem}
 /* capas */
 .capa{position:relative;display:block;aspect-ratio:1;border-radius:.65rem;overflow:hidden;background:var(--papel2)}.capa img{width:100%;height:100%;object-fit:cover;display:block}.capa::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgb(127 127 127/.18);pointer-events:none}
@@ -83,4 +83,10 @@
 .arrumando .soltas li{transition:transform .24s cubic-bezier(.2,.85,.25,1);background:var(--fundo)}.arrumando .seco li,.arrumando .soltas .na-mao{transition:none}.arrumando .na-mao{position:relative;z-index:2;border-radius:.8rem;box-shadow:0 .5rem 1.6rem rgb(0 0 0/.28)}.arrumando .faixa{pointer-events:none}.arrumar .dica{margin:0;flex:1}
 label.linha{cursor:pointer}label.linha:has(input:focus-visible){outline:3px solid var(--texto);outline-offset:2px;border-radius:.5rem}
 .pag-lista .meta{margin-top:.5rem}
-.pintado .linha.perigo{color:inherit}.fixas{display:grid;grid-template-columns:repeat(3,minmax(0,11rem));gap:.8rem}.capa.fixa .ic[data-n=coracao]{fill:currentColor}
+.pintado .linha.perigo{color:inherit}.fixas:empty{display:none}.fixas{display:grid;grid-template-columns:repeat(3,minmax(0,11rem));gap:.8rem}.capa.fixa .ic[data-n=coracao]{fill:currentColor}
+/* baixados: botao com anel de andamento, folhas e o aviso de sem conexao */
+.acoes .baixar{width:3.4rem;height:3.4rem;flex:none}.acoes .baixar .ic{width:1.55rem;height:1.55rem}.parte .acoes .baixar{width:2.75rem;height:2.75rem}.anel .vai{transition:stroke-dasharray .25s linear}.baixar.parado .anel .vai{opacity:.45}
+.linha>small{color:var(--texto2)}.baixar-como .linha{min-height:4rem}.baixado-aqui .grupo>:nth-child(1 of :not([hidden])){border-top:0}.baixado-aqui .como{font-weight:600;font-variant-numeric:tabular-nums}.baixado-aqui .barra-album{margin:0}.baixado-aqui .barra-album i{transition:width .25s linear}.lista-baixados img{width:2.75rem;height:2.75rem;border-radius:.4rem;object-fit:cover}
+#fora{display:flex;align-items:center;justify-content:center;gap:.5rem;justify-self:center;min-height:2.75rem;padding:.4rem 1.1rem .4rem .9rem;border-radius:1.4rem;font-size:.92rem;font-weight:600;transition:transform .1s ease-out}#fora:active{transform:scale(.97)}#fora .ic{width:1.25rem;height:1.25rem}#fora:disabled{opacity:.7}
+.toc-qual .daqui{display:grid}.toc-qual .daqui .ic{width:1.1rem;height:1.1rem}
+@media(max-width:395px){.acoes:has(.baixar:not([hidden])){flex-wrap:wrap}.acoes:has(.baixar:not([hidden])) .toca{flex:1 0 100%}}

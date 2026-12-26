@@ -1,7 +1,7 @@
 /* O que todas as telas usam: estado, pedidos ao servidor, avisos, folhas (paineis), icones e formatos. */
 import { Mola, Rastro, elastico, pedirCalma, projeta, reduz } from './mola.js';
 export { Mola, Rastro, elastico, projeta, reduz };
-export const S = { user: null };
+export const S = { user: null, local: null };
 export const prefs = () => (S.user && S.user.prefs) || {};
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -10,15 +10,19 @@ export const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
 
 export class ErroApi extends Error { constructor(msg, status) { super(msg); this.status = status; } }
-export async function api(metodo, url, corpo, extra = {}) {
-  let r;
-  try { r = await fetch(url, { method: metodo, credentials: 'same-origin', headers: { 'X-WV': '1', ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: corpo === undefined ? undefined : JSON.stringify(corpo), ...extra }); }
-  catch { throw new ErroApi('Sem conexão com o Waveviwer. Confira a internet e o Tailscale.', 0); }
-  const d = await r.json().catch(() => null);
+const SEM_REDE = 'Sem conexão com o Waveviwer. Confira a internet e o Tailscale.', prazo = (ms) => (AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+/* S.local (baixados.js) so existe no celular que tem algo baixado: sem rede ele responde no lugar do servidor. extra.direto = so o servidor serve */
+export async function api(metodo, url, corpo, { direto, limite, ...extra } = {}) {
+  let r, d; const g = !direto && S.local;
+  if (g && (g.semRede || g.fila(metodo, url))) { const era = g.semRede, v = await g.fora(metodo, url, corpo); if (v !== undefined) { if (!era) g.entregar(); return v; } }
+  try { r = await fetch(url, { method: metodo, credentials: 'same-origin', headers: { 'X-WV': '1', ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: corpo === undefined ? undefined : JSON.stringify(corpo), ...(g || limite ? prazo(limite || (g.semRede ? 4000 : 15000)) : {}), ...extra }); if (g) { if (r.status > 501 && r.status < 505) throw 0; if (r.ok) d = await r.json(); } }
+  catch { if (g) { g.caiu(); const v = await g.fora(metodo, url, corpo); if (v !== undefined) return v; } throw new ErroApi((g && g.motivo(url)) || SEM_REDE, 0); }
+  d ??= await r.json().catch(() => null);
   if (!r.ok || !d) {
     if (r.status === 401 && S.user) { S.user = null; dispatchEvent(new Event('wv-saiu')); }
     throw new ErroApi((d && d.error) || 'O servidor não respondeu direito. Tente de novo.', r.ok ? 500 : r.status);
   }
+  if (g) { if (g.semRede) g.voltou(); await g.chegou(metodo, url, corpo, d).catch(() => {}); }
   return d;
 }
 
@@ -128,7 +132,7 @@ const T = {
   topo: '<circle cx="10.200" cy="13.200" r="6.700"/><circle cx="10.200" cy="13.200" r="1.600"/><path d="M20 3.500v6.200l-4.300 5"/>', deitada: '<ellipse cx="10.700" cy="14.700" rx="7.700" ry="3.900"/><path d="M10.700 14.700h.1" stroke-width="2.600"/><path d="M20.500 6v4.200l-4.200 4"/>',
   coracao: '<path d="M12 20.200S3.500 15.200 3.500 9.200A4.700 4.700 0 0 1 12 6.500a4.700 4.700 0 0 1 8.500 2.700c0 6-8.500 11-8.500 11z"/>', mistura: '<path d="M3.500 7h3c4.500 0 6.500 10 11 10h3M3.500 17h3c1.700 0 3-1.400 4.100-3.200M13.500 9.900C14.600 8.300 15.900 7 17.500 7h3M18 4.300L20.700 7 18 9.700M18 14.300l2.700 2.700-2.700 2.700"/>',
   alca: '<path d="M5 8.500h14M5 12h14M5 15.500h14"/>', barras: '<path d="M5.500 19v-6M12 19V5M18.500 19v-9.500" stroke-width="3.200"/>', musicas: '<path d="M4 6.500h12M4 11.500h8M4 16.500h6M19.500 7v9.200"/><circle cx="17" cy="16.800" r="2.500"/>',
-  pontos: '<path d="M5.500 12h.1M12 12h.1M18.500 12h.1" stroke-width="3"/>', som: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.700 7.700 0 0 1 0 11"/>', limpa: '<path d="M8.500 8.500l7 7M15.500 8.500l-7 7"/><circle cx="12" cy="12" r="8.500"/>', gira: '<path d="M19 12a7 7 0 1 1-2.300-5.200M17.500 3v4.300h-4.300"/>',
+  pontos: '<path d="M5.500 12h.1M12 12h.1M18.500 12h.1" stroke-width="3"/>', som: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.700 7.700 0 0 1 0 11"/>', limpa: '<path d="M8.500 8.500l7 7M15.500 8.500l-7 7"/><circle cx="12" cy="12" r="8.500"/>', baixar: '<path d="M12 4v10.500M7.300 10.200L12 14.900l4.700-4.700M5.500 19.500h13"/>', atencao: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.600v5.200M12 16.100h.1" stroke-width="2.300"/>', baixado: '<circle cx="12" cy="12" r="8.500"/><path d="M8.200 12.300l2.700 2.700 5-5.400"/>', nuvem: '<path d="M4.500 4.500l15 15M8.600 8.700A5.200 5.200 0 0 0 7 18h9.500M10.600 6.800a5.200 5.200 0 0 1 6 4.300A3.500 3.500 0 0 1 19.300 16"/>', gira: '<path d="M19 12a7 7 0 1 1-2.300-5.200M17.500 3v4.300h-4.300"/>',
 };
 const C = { estrela: '<path d="M12 2.700l2.800 5.900 6.400.9-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.9z"/>', play: '<path d="M7.500 5.100v13.800c0 .9 1 1.400 1.700.9l10.300-6.900a1.100 1.100 0 0 0 0-1.800L9.200 4.200c-.7-.5-1.700 0-1.700.9z"/>', pausa: '<rect x="6" y="4.500" width="4.300" height="15" rx="1.300"/><rect x="13.700" y="4.500" width="4.300" height="15" rx="1.300"/>',
   anterior: '<path d="M19 6.300v11.400c0 .8-.9 1.300-1.600.8L9 12.800a1 1 0 0 1 0-1.600l8.400-5.700c.7-.5 1.600 0 1.600.8z"/><rect x="4.500" y="5" width="2.700" height="14" rx="1.200"/>', proxima: '<path d="M5 6.300v11.400c0 .8.9 1.300 1.600.8l8.400-5.700a1 1 0 0 0 0-1.600L6.600 5.500C5.900 5 5 5.500 5 6.300z"/><rect x="16.800" y="5" width="2.700" height="14" rx="1.200"/>' };

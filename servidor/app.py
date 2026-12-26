@@ -31,6 +31,7 @@ FIXAS = {"favoritos": "Favoritos", "avaliadas": "Avaliadas", "mais-ouvidas": "Ma
 MAX_FOTO = 12 * 1024 * 1024
 CHAVES = ("reduz_movimento", "reduz_transparencia", "som_agulha")
 LIMITE_CONVERTIDAS = 4 * 1024 ** 3
+FOLGA = 5                                                      # segundos de folga ao comparar quem mexeu por ultimo
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, username TEXT UNIQUE NOT NULL, pw_hash TEXT NOT NULL,
@@ -86,7 +87,7 @@ def create_app(config=None):
                       INTERVALO=int(os.environ.get("WV_INTERVALO", "900")))
     app.config.update(config or {})
     data, musica = Path(app.config["DATA"]), Path(app.config["MUSICA"])
-    capas, convertidas = data / "capas", data / "convertidas"
+    capas, convertidas, convertendo = data / "capas", data / "convertidas", threading.Semaphore(2)
     for p in (capas, convertidas):
         p.mkdir(parents=True, exist_ok=True)
     key = data / "secret.key"
@@ -94,7 +95,7 @@ def create_app(config=None):
         key.write_text(secrets.token_hex(32))
         os.chmod(key, 0o600)
     app.secret_key = key.read_text().strip()
-    app.config.update(SESSION_COOKIE_NAME="wv", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=90 * 86400, MAX_CONTENT_LENGTH=65536)
+    app.config.update(SESSION_COOKIE_NAME="wv", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=90 * 86400, SESSION_REFRESH_EACH_REQUEST=False, MAX_CONTENT_LENGTH=65536)
     fails, glock, travas = {}, threading.Lock(), {}
     falso = generate_password_hash(secrets.token_hex(8))
 
@@ -174,6 +175,8 @@ def create_app(config=None):
             u = db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
             if u and u["active"] and u["epoch"] == session.get("ep"):
                 g.eu = u
+                if time.time() - session.get("em", 0) > 86400:      # renova a entrada uma vez por dia. A cada pedido, uma resposta atrasada devolvia a entrada de quem acabou de sair
+                    session["em"] = int(time.time())
                 if time.time() - u["last_seen"] > 600:
                     db().execute("UPDATE users SET last_seen=? WHERE id=?", (time.time(), uid))
                     db().commit()
@@ -218,7 +221,7 @@ def create_app(config=None):
     def entrar(uid):
         ep = db().execute("SELECT epoch FROM users WHERE id=?", (uid,)).fetchone()["epoch"]
         session.clear()
-        session.update(uid=uid, ep=ep)
+        session.update(uid=uid, ep=ep, em=int(time.time()))
         session.permanent = True
         g.pop("eu", None)
 
@@ -288,7 +291,11 @@ def create_app(config=None):
 
     @app.patch("/api/me/prefs")
     def prefs():
-        u, j = preciso(), corpo()
+        p = grava_prefs(preciso(), corpo())
+        db().commit()
+        return jsonify(p)
+
+    def grava_prefs(u, j):
         p = json.loads(u["prefs"] or "{}")
         for k, vs in OPCOES.items():
             if k in j:
@@ -299,8 +306,7 @@ def create_app(config=None):
             if k in j:
                 p[k] = j[k] is True
         db().execute("UPDATE users SET prefs=? WHERE id=?", (json.dumps(p), u["id"]))
-        db().commit()
-        return jsonify(p)
+        return p
 
     # ---------------- administrador ----------------
     def linha_adm(u):
@@ -419,7 +425,7 @@ def create_app(config=None):
                         "artistas": sorted(gosto(u["id"], "artista")[0])})
 
     def faixa_json(f):
-        return {"id": f["id"], "nome": f["nome"], "artista": f["artista"], "disco": f["disco_certo"] or f["disco"], "n": f["n"], "duracao": f["duracao"], "codec": f["codec"], "bits": f["bits"], "hz": f["hz"], "kbps": f["kbps"], "vbr": bool(f["vbr"]), "nivel": f["nivel"]}
+        return {"id": f["id"], "nome": f["nome"], "artista": f["artista"], "disco": f["disco_certo"] or f["disco"], "n": f["n"], "duracao": f["duracao"], "codec": f["codec"], "bits": f["bits"], "hz": f["hz"], "kbps": f["kbps"], "vbr": bool(f["vbr"]), "nivel": f["nivel"], "tam": f["size"]}
 
     @app.get("/api/albuns/<int:aid>")
     def album(aid):
@@ -430,7 +436,7 @@ def create_app(config=None):
         (fa, na), (ff, nf) = gosto(u["id"], "album"), gosto(u["id"], "faixa")
         fs = [dict(faixa_json(f), favorito=str(f["id"]) in ff, nota=nf.get(str(f["id"]), 0)) for f in db().execute("SELECT * FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (aid,))]
         return jsonify(dict(cartao(a), genero=a["genero"], discos=a["discos"], qualidade=json.loads(a["qualidade"]), lista=fs, escuta=onde_parou(u["id"], aid),
-                            favorito=str(aid) in fa, nota=na.get(str(aid), 0), ordem=a["ordem"], artista_favorito=a["ordem"] in gosto(u["id"], "artista")[0]))
+                            favorito=str(aid) in fa, nota=na.get(str(aid), 0), ordem=a["ordem"], busca=a["busca"], chegou=a["chegou"], artista_favorito=a["ordem"] in gosto(u["id"], "artista")[0]))
 
     @app.get("/api/busca")
     def busca():
@@ -478,18 +484,23 @@ def create_app(config=None):
     @app.put("/api/notas")
     def dar_nota():
         u, j = preciso(), corpo()
-        if j.get("tipo") not in ("album", "faixa"):
+        n = grava_nota(u, j.get("tipo"), j.get("alvo"), j.get("nota"), time.time())
+        db().commit()
+        return jsonify({"nota": n})
+
+    def grava_nota(u, tipo, alvo, n, quando):
+        """A nota mais nova vale, mesmo que uma mais velha chegue depois (dada sem internet)."""
+        if tipo not in ("album", "faixa"):
             abort(400, "Pedido inválido.")
-        alvo, n = alvo_ok(j["tipo"], j.get("alvo")), j.get("nota")
+        alvo = alvo_ok(tipo, alvo)
         if isinstance(n, bool) or not isinstance(n, (int, float)) or not 0 <= n <= 5 or n * 2 != int(n * 2):
             abort(400, "A nota vai de meia a 5 estrelas.")
         if n:
-            db().execute("INSERT INTO notas(user_id,tipo,alvo,nota,quando) VALUES(?,?,?,?,?) ON CONFLICT(user_id,tipo,alvo) DO UPDATE SET nota=excluded.nota, quando=excluded.quando",
-                         (u["id"], j["tipo"], alvo, int(n * 2), time.time()))
+            db().execute("INSERT INTO notas(user_id,tipo,alvo,nota,quando) VALUES(?,?,?,?,?) ON CONFLICT(user_id,tipo,alvo) DO UPDATE SET nota=excluded.nota, quando=excluded.quando WHERE notas.quando<=excluded.quando",
+                         (u["id"], tipo, alvo, int(n * 2), quando))
         else:
-            db().execute("DELETE FROM notas WHERE user_id=? AND tipo=? AND alvo=?", (u["id"], j["tipo"], alvo))
-        db().commit()
-        return jsonify({"nota": n})
+            db().execute("DELETE FROM notas WHERE user_id=? AND tipo=? AND alvo=? AND quando<=?", (u["id"], tipo, alvo, quando))
+        return n
 
     def com_disco(linhas, uid):
         """Faixas de varios albuns, cada uma com o lugar que ocupa no disco dela: o toca-discos poe o braco no lugar certo."""
@@ -699,29 +710,34 @@ def create_app(config=None):
     @app.post("/api/tocadas")
     def conta_tocada():
         """O aparelho avisa quando metade da musica (ou 4 minutos) tocou de verdade."""
-        u, fid = preciso(), corpo().get("faixa")
-        if isinstance(fid, bool) or not isinstance(fid, int) or not db().execute("SELECT 1 FROM faixas WHERE id=?", (fid,)).fetchone():
-            abort(404, "Não achei essa música.")
-        db().execute("INSERT INTO tocadas(user_id,faixa_id,vezes,ultima) VALUES(?,?,1,?) ON CONFLICT(user_id,faixa_id) DO UPDATE SET vezes=vezes+1, ultima=excluded.ultima", (u["id"], fid, time.time()))
+        grava_tocada(preciso(), corpo().get("faixa"), time.time())
         db().commit()
         return jsonify({"ok": True})
 
+    def grava_tocada(u, fid, quando):
+        if isinstance(fid, bool) or not isinstance(fid, int) or not db().execute("SELECT 1 FROM faixas WHERE id=?", (fid,)).fetchone():
+            abort(404, "Não achei essa música.")
+        db().execute("INSERT INTO tocadas(user_id,faixa_id,vezes,ultima) VALUES(?,?,1,?) ON CONFLICT(user_id,faixa_id) DO UPDATE SET vezes=vezes+1, ultima=excluded.ultima", (u["id"], fid, quando))
+
     @app.put("/api/onde/<chave>")
     def guarda_onde(chave):
-        u, j = preciso(), corpo()
+        grava_onde(preciso(), chave, corpo())
+        db().commit()
+        return jsonify({"ok": True})
+
+    def grava_onde(u, chave, j, quando=None):
+        """quando: so nos avisos atrasados, de quem ouviu sem internet. Nao passa por cima de um lugar mais novo."""
         if chave not in FIXAS:
             if not chave.isdigit():
                 abort(404, "Não achei essa playlist.")
             a_playlist(int(chave), dono=False)
-        fid, pos = j.get("faixa"), j.get("pos", 0)
+        fid, pos, t = j.get("faixa"), j.get("pos", 0), quando or time.time()
         if fid is None:                                        # chegou ao fim: da proxima vez comeca do comeco
-            db().execute("DELETE FROM playlist_onde WHERE user_id=? AND chave=?", (u["id"], chave))
+            db().execute("DELETE FROM playlist_onde WHERE user_id=? AND chave=? AND mexeu<=?", (u["id"], chave, t + FOLGA))
         elif isinstance(fid, bool) or not isinstance(fid, int) or isinstance(pos, bool) or not isinstance(pos, (int, float)) or not 0 <= pos < 1e7 or not db().execute("SELECT 1 FROM faixas WHERE id=?", (fid,)).fetchone():
             abort(400, "Posição inválida.")
         else:
-            db().execute("INSERT INTO playlist_onde(user_id,chave,faixa_id,pos,mexeu) VALUES(?,?,?,?,?) ON CONFLICT(user_id,chave) DO UPDATE SET faixa_id=excluded.faixa_id, pos=excluded.pos, mexeu=excluded.mexeu", (u["id"], chave, fid, pos, time.time()))
-        db().commit()
-        return jsonify({"ok": True})
+            db().execute("INSERT INTO playlist_onde(user_id,chave,faixa_id,pos,mexeu) VALUES(?,?,?,?,?) ON CONFLICT(user_id,chave) DO UPDATE SET faixa_id=excluded.faixa_id, pos=excluded.pos, mexeu=excluded.mexeu WHERE playlist_onde.mexeu<=excluded.mexeu+?", (u["id"], chave, fid, pos, t, FOLGA))
 
     @app.get("/capas/<nome>")
     def capa(nome):
@@ -735,46 +751,114 @@ def create_app(config=None):
     # ---------------- onde cada um parou ----------------
     @app.put("/api/escutas/<int:aid>")
     def guarda_escuta(aid):
-        """O aparelho manda faixa + segundo. 'longe' so cresce, menos quando a pessoa recomeca o album."""
-        u, j, b, agora = preciso(), corpo(), db(), time.time()
+        return jsonify(grava_escuta(preciso(), aid, corpo()))
+
+    def grava_escuta(u, aid, j, quando=None, desde=None):
+        """O aparelho manda faixa + segundo. 'longe' so cresce, menos quando a pessoa recomeca o album.
+        quando: so nos avisos atrasados, de quem ouviu sem internet. O lugar mais novo ganha, venha de onde vier; album terminado conta sempre, uma vez."""
+        b, agora = db(), time.time()
+        t = quando or agora
         fs = b.execute("SELECT id, duracao FROM faixas WHERE album_id=? AND sumiu=0 ORDER BY pos", (aid,)).fetchall()
         if not fs:
             abort(404, "Não achei esse álbum.")
         durs = {f["id"]: f["duracao"] for f in fs}
-        fid, pos, longe = j.get("faixa"), j.get("pos", 0), j.get("longe", 0)
+        fid, pos, longe, fim = j.get("faixa"), j.get("pos", 0), j.get("longe", 0), j.get("terminou") is True
         if fid not in durs or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x < 1e7 for x in (pos, longe)):
             abort(400, "Posição inválida.")
         total = sum(durs.values())
+        if fim and longe < total - 20:                         # terminar e ouvir ate o fim, nao pular para o fim
+            abort(400, "O álbum ainda não chegou ao fim.")
         with trava("escuta-%d" % u["id"]):
             e = b.execute("SELECT * FROM escutas WHERE user_id=? AND album_id=?", (u["id"], aid)).fetchone()
-            if e is not None and not e["no_lobby"] and j.get("recomeca") is not True and longe > 60 and agora - e["terminou"] < 120:
-                return jsonify(onde_parou(u["id"], aid))        # aviso atrasado de um album que acabou de terminar: nao volta para o lobby
+            if e is not None and quando is None and not e["no_lobby"] and j.get("recomeca") is not True and longe > 60 and agora - e["terminou"] < 120:
+                return onde_parou(u["id"], aid)                 # aviso atrasado de um album que acabou de terminar: nao volta para o lobby
+            if e is not None and quando is not None:
+                if fim and b.execute("SELECT 1 FROM ouvidos WHERE user_id=? AND album_id=? AND ABS(quando-?)<60", (u["id"], aid, t)).fetchone():      # o mesmo fim, mandado duas vezes
+                    return onde_parou(u["id"], aid)
+                if max(e["mexeu"], e["terminou"]) > t + FOLGA:  # outro aparelho ouviu depois: o lugar dele fica
+                    if fim:
+                        b.execute("INSERT INTO ouvidos(user_id,album_id,comecou,quando) VALUES(?,?,?,?)", (u["id"], aid, desde or t, t))
+                        b.execute("UPDATE escutas SET vezes=vezes+1, terminou=MAX(terminou,?) WHERE user_id=? AND album_id=?", (t, u["id"], aid))
+                        b.commit()
+                    return onde_parou(u["id"], aid)
             if e is None or j.get("recomeca") is True or not e["no_lobby"]:
                 b.execute("INSERT INTO escutas(user_id,album_id,faixa_id,pos,longe,no_lobby,comecou,mexeu) VALUES(?,?,?,?,?,1,?,?) ON CONFLICT(user_id,album_id) DO UPDATE SET "
-                          "faixa_id=excluded.faixa_id, pos=excluded.pos, longe=excluded.longe, no_lobby=1, comecou=excluded.comecou, mexeu=excluded.mexeu", (u["id"], aid, fid, pos, min(longe, total), agora, agora))
+                          "faixa_id=excluded.faixa_id, pos=excluded.pos, longe=excluded.longe, no_lobby=1, comecou=excluded.comecou, mexeu=excluded.mexeu", (u["id"], aid, fid, pos, min(longe, total), desde or t, t))
             else:
-                b.execute("UPDATE escutas SET faixa_id=?, pos=?, longe=?, mexeu=? WHERE user_id=? AND album_id=?", (fid, min(pos, durs[fid]), min(total, max(e["longe"], longe)), agora, u["id"], aid))
-            if j.get("terminou") is True:
-                if longe < total - 20:                          # terminar e ouvir ate o fim, nao pular para o fim
-                    b.rollback()
-                    abort(400, "O álbum ainda não chegou ao fim.")
-                b.execute("INSERT INTO ouvidos(user_id,album_id,comecou,quando) SELECT user_id, album_id, comecou, ? FROM escutas WHERE user_id=? AND album_id=?", (agora, u["id"], aid))
-                b.execute("UPDATE escutas SET no_lobby=0, vezes=vezes+1, terminou=?, faixa_id=?, pos=0, longe=0 WHERE user_id=? AND album_id=?", (agora, fs[0]["id"], u["id"], aid))
+                b.execute("UPDATE escutas SET faixa_id=?, pos=?, longe=?, mexeu=? WHERE user_id=? AND album_id=?", (fid, min(pos, durs[fid]), min(total, max(e["longe"], longe)), t, u["id"], aid))
+            if fim:
+                b.execute("INSERT INTO ouvidos(user_id,album_id,comecou,quando) SELECT user_id, album_id, comecou, ? FROM escutas WHERE user_id=? AND album_id=?", (t, u["id"], aid))
+                b.execute("UPDATE escutas SET no_lobby=0, vezes=vezes+1, terminou=?, faixa_id=?, pos=0, longe=0 WHERE user_id=? AND album_id=?", (t, fs[0]["id"], u["id"], aid))
             b.commit()
-        return jsonify(onde_parou(u["id"], aid))
+        return onde_parou(u["id"], aid)
 
     @app.delete("/api/escutas/<int:aid>")
     def tira_escuta(aid):
-        u = preciso()
-        db().execute("UPDATE escutas SET no_lobby=0 WHERE user_id=? AND album_id=?", (u["id"], aid))
-        db().execute("DELETE FROM escutas WHERE user_id=? AND album_id=? AND vezes=0", (u["id"], aid))
+        tira_do_lobby(preciso(), aid)
         db().commit()
         return jsonify({"ok": True})
 
+    def tira_do_lobby(u, aid):
+        db().execute("UPDATE escutas SET no_lobby=0 WHERE user_id=? AND album_id=?", (u["id"], aid))
+        db().execute("DELETE FROM escutas WHERE user_id=? AND album_id=? AND vezes=0", (u["id"], aid))
+
+    @app.post("/api/depois")
+    def depois():
+        """O que a pessoa fez sem internet, em ordem. Cada item diz ha quantos segundos foi ('ha'): assim o relogio do aparelho nao importa.
+        Mandar a mesma leva duas vezes nao muda nada. Item recusado nao segura os outros."""
+        u, itens = preciso(), corpo().get("itens")
+        if not isinstance(itens, list) or len(itens) > 500:
+            abort(400, "Pedido inválido.")
+        b, agora, mexidos, recusados = db(), time.time(), set(), 0
+
+        def ha(x, k="ha"):
+            v = x.get(k)
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 4e7:
+                abort(400, "Pedido inválido.")
+            return agora - v
+        for x in itens:
+            try:
+                if not isinstance(x, dict):
+                    abort(400, "Pedido inválido.")
+                t, tipo = ha(x), x.get("tipo")
+                if tipo in ("escuta", "tirar"):
+                    aid = x.get("album")
+                    if isinstance(aid, bool) or not isinstance(aid, int):
+                        abort(400, "Pedido inválido.")
+                    if tipo == "escuta":
+                        grava_escuta(u, aid, x, t, min(t, ha(x, "desde")) if "desde" in x else None)
+                    elif (b.execute("SELECT mexeu FROM escutas WHERE user_id=? AND album_id=?", (u["id"], aid)).fetchone() or {"mexeu": 0})["mexeu"] <= t + FOLGA:
+                        tira_do_lobby(u, aid)
+                    mexidos.add(aid)
+                elif tipo == "onde":
+                    grava_onde(u, str(x.get("chave")), x, t)
+                elif tipo == "tocada":
+                    if (b.execute("SELECT ultima FROM tocadas WHERE user_id=? AND faixa_id=?", (u["id"], x.get("faixa"))).fetchone() or {"ultima": 0})["ultima"] < t - FOLGA:
+                        grava_tocada(u, x.get("faixa"), t)
+                elif tipo == "favorito":
+                    alvo = alvo_ok(x.get("de"), x.get("alvo"))
+                    if x.get("sim") is True:
+                        b.execute("INSERT INTO favoritos(user_id,tipo,alvo,quando) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", (u["id"], x["de"], alvo, t))
+                    else:
+                        b.execute("DELETE FROM favoritos WHERE user_id=? AND tipo=? AND alvo=? AND quando<=?", (u["id"], x["de"], alvo, t + FOLGA))
+                elif tipo == "nota":
+                    grava_nota(u, x.get("de"), x.get("alvo"), x.get("nota"), t)
+                elif tipo == "prefs" and isinstance(x.get("prefs"), dict):
+                    grava_prefs(u, x["prefs"])
+                else:
+                    abort(400, "Pedido inválido.")
+                b.commit()
+            except (HTTPException, TypeError, ValueError, OverflowError, sqlite3.Error):      # album ou playlist que nao existe mais, por exemplo
+                b.rollback()
+                recusados += 1
+        return jsonify({"ok": True, "recusados": recusados, "escutas": {str(i): onde_parou(u["id"], i) for i in mexidos}})
+
     # ---------------- som ----------------
-    def converter(f):
-        """ALAC, AIFF, WMA...: o navegador nao toca. Vira FLAC (sem perder nada do que o arquivo tem) uma vez so e fica guardado."""
-        dst = convertidas / ("%d-%d.flac" % (f["id"], f["mtime"]))
+    def converter(f, leve=False):
+        """ALAC, AIFF, WMA...: o navegador nao toca. Vira FLAC (sem perder nada do que o arquivo tem) uma vez so e fica guardado.
+        leve: a versao menor, para quem baixa no celular e prefere gastar menos espaco (M4A de 256 kbps)."""
+        dst = convertidas / ("%d-%d.%s" % (f["id"], f["mtime"], "m4a" if leve else "flac"))
+        com = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000" if f["hz"] % 44100 else "44100", "-ac", "2", "-movflags", "+faststart", "-f", "ipod"] if leve else ["-c:a", "flac", "-compression_level", "2", "-f", "flac"]
         with trava("conv-%d" % f["id"]):
             if dst.exists():
                 os.utime(dst)
@@ -783,14 +867,15 @@ def create_app(config=None):
             if not exe:
                 abort(415, "Este formato precisa de conversão, e o conversor não está instalado.")
             tmp = dst.with_name(dst.name + ".parte")
-            r = subprocess.run([exe, "-v", "error", "-y", "-i", str(musica / f["rel"]), "-map", "0:a:0", "-vn", "-map_metadata", "-1", "-c:a", "flac", "-compression_level", "2", "-f", "flac", str(tmp)],
-                               stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
+            with convertendo:                                    # duas de cada vez: a maquina tem mais o que fazer
+                r = subprocess.run([exe, "-v", "error", "-y", "-i", str(musica / f["rel"]), "-map", "0:a:0", "-vn", "-map_metadata", "-1", *com, str(tmp)],
+                                   stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
             if r.returncode or not tmp.exists() or not tmp.stat().st_size:
                 tmp.unlink(missing_ok=True)
                 app.logger.warning("conversao falhou: %s %s", f["rel"], r.stderr[-300:])
                 abort(415, "Não consegui preparar esta música para tocar.")
             os.replace(tmp, dst)
-            guardadas = sorted((x for x in convertidas.glob("*.flac") if x != dst), key=lambda x: x.stat().st_mtime)
+            guardadas = sorted((x for x in convertidas.iterdir() if x != dst and x.suffix in (".flac", ".m4a")), key=lambda x: x.stat().st_mtime)
             soma = dst.stat().st_size + sum(x.stat().st_size for x in guardadas)
             while guardadas and soma > LIMITE_CONVERTIDAS:       # apaga as que faz mais tempo que ninguem ouve
                 x = guardadas.pop(0)
@@ -801,16 +886,21 @@ def create_app(config=None):
     @app.get("/api/som/<int:fid>")
     def som(fid):
         preciso()
-        f = db().execute("SELECT id, rel, codec, mtime FROM faixas WHERE id=? AND sumiu=0", (fid,)).fetchone()
+        f = db().execute("SELECT id, rel, codec, mtime, hz, nivel FROM faixas WHERE id=? AND sumiu=0", (fid,)).fetchone()
         if f is None:
             abort(404, "Não achei essa música.")
         orig = musica / f["rel"]
         if not orig.is_file():
             abort(404, "O arquivo dessa música não está mais na pasta.")
-        if f["codec"] in NATIVO:
+        def feita(leve, tipo):                                  # a marca do arquivo vem da musica: a data do convertido muda a cada uso, e quem baixa em pedacos acharia que e outro
+            d = converter(f, leve)
+            return send_file(d, mimetype=tipo, conditional=True, max_age=0, etag=d.name, last_modified=f["mtime"] // 10 ** 9)
+        if request.args.get("leve") == "1" and f["nivel"] != "perda":        # o que ja e comprimido vai como esta
+            r = feita(True, "audio/mp4")
+        elif f["codec"] in NATIVO:
             r = send_file(orig, mimetype=MIME[f["codec"]], conditional=True, max_age=0)
         else:
-            r = send_file(converter(f), mimetype="audio/flac", conditional=True, max_age=0)
+            r = feita(False, "audio/flac")
         r.headers["Cache-Control"] = "private, max-age=86400"
         return r
 
