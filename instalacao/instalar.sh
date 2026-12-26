@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Waveviwer - instalacao na VM. Roda dentro do bloco colavel (bash <<'INSTALAR').
-REV=af7bc951fb513b17ca4d7889040c7b40e155aae3
+REV=cf3171a7ef1ece9df30d8272179d6fd6f3ba3c84
 REPO=igotheigo/Waveviwer_Service
 IP=${WV_IP:-100.80.17.50}
 BASE=${WV_BASE:-/root/waveviwer}
@@ -57,13 +57,13 @@ mkdir -p "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards '*/servidor/*' 2>/dev/null
 cat > "$TMP/manifest" <<'MANIFESTO'
 50416077e04edbeed5bed3addfe85facd75620dfaf64e02b631241affa729ae3  Dockerfile
-fbe3194fe1f453239d0e3d6de8da8b2362d07ebad8ec496ea2c4d26c15e1c290  app.py
+ffebf164e9a4728b1243f4f2ff4080761d59cd18260770eacc2936baabba3f7d  app.py
 d10b90459d8fdaf5f756acce7b3e72834b1554a324731e585b6451dcaea48d11  biblioteca.py
 b1dcf5da610f68132726a2bd562f90a2aaa3801add14fa4b6ec8f1b3d657ff32  cores.py
 b6a42c74ee287cb015891e6b9514e87ee2883338c78feec1c651d41cb5b7a869  requirements.txt
 c84a96f6d8a2e60d9bcd4669322c53853943723aacb79c93df1c4f1187204f0d  static/Waveviwer.apk
 e37fc2e826be2003aa62840de4840f6bda8be2dde4e8c5a58125e38a2d88d869  static/css/base.css
-7abd5f8e34bcb5cbb51bfe079ee521aeda05332e094a0f2c035eb48fae51fab0  static/css/telas.css
+247ea594c4658eac5d4e9cb5b9d1653cea1de8a45aa5c0ec27e97f84e0dc5b61  static/css/telas.css
 d2665f625eddee5133c143f167b5e5bd19503621d357cfab8f3494b47602d297  static/css/tocador.css
 48a4a8ea0d245b753732f55cec1b2487508d4d4d8b8e0f68997644b7a4fc0710  static/css/vitrine.css
 2be1560963c151114006c930977c60d4516020a5190071ef70e554ef58a46779  static/css/vitrola.css
@@ -73,21 +73,23 @@ b6925bd718d65ecebc0100e8f09a06c16673f1d2594d755be7f2295ff4f1b660  static/icones/
 0722eccd2aed167a6f738ef1cc329a6febaf7b73d8b7ef5b29bee37aab65012a  static/icones/icone-mascara-512.png
 ab8e623dfa87e4505acb7675e6ababdad4116bdeb53fcd8ff2cda514f9d38ab2  static/icones/icone.svg
 43c3d9908eff353ab022c5d0d6c1ebe52a9d95a1a370d5bcd6d2641d6b2cc87a  static/index.html
-7795462da3937bc2a0f20fb6c8ed4ab3d38436c993dcfe21ced0282205f0f1f8  static/js/ajustes.js
-44c11f0b2681a275f5fecbdcb9b596e1d1d8ca1b605e11bca13dc262ca8ca299  static/js/app.js
+47cc67f46ab05612521162a44f2dcc0c18153048c55edc4d5383d4cf0f958e55  static/js/ajustes.js
+83f134108d659e7395a58e1155e0566682c95eea2a27df6e63e1df064b513df4  static/js/app.js
+116afd41dcdf9632d181e03bbb0deeecad4dbf60d3d2195ccc93de213bb5589c  static/js/baixados.js
+ceb45d046231f5508e1b2448c77d58d1eb3287cd74d792391dc5bc5a992dc5b2  static/js/baixar.js
 4ed1d3636b005960e40d4436649d9aada723d8e7adf4775bd9299d321c88ea8e  static/js/braco.js
 0d1ef571793f07ba8ee3432fcc74505ded1d4dd2bd03d15d56ea5b128ffac2a2  static/js/gosto.js
 5ac1c74f46372dc635f09486c0ae7e6f76db4d5685b8dd2fbcd92b298c0e7f6f  static/js/lados.js
 099f4deedf5aabdefc9cc672179877d8760a265b00184ec250df98e59982677e  static/js/mola.js
-7c870c21e3e249e3d31ee7c79ae79c56742b022affa109ab5b333bb928a081d5  static/js/nucleo.js
-b92deef1fe370e71fecc63abc891520685693be2cc9811361731242e49d8d68f  static/js/playlists.js
-cb4352e7bd26aad670baca7f66acd9cf3aa3b192f95b1458d34c8521eaddd1b3  static/js/som.js
-d69e3b638fabc1f9c25ead9d81f667bb88f25c59bd00a0972a00a217dd66abf8  static/js/tocador.js
+6ee796fd479dff10a5cb423d1e08e3c147c9884e576fa473bd2567438c82d7a0  static/js/nucleo.js
+9ff0a788a6c42ace8e9d14b07b7c55bf7d901f6d7b4427d3c7530a72f5a0ae21  static/js/playlists.js
+f2de6411a8a0cbe46558b163f67c5e77c51453c7d84441a69effa4b2f0fcb8d6  static/js/som.js
+b3fc15975958d792f5c22aa874a823a36990bf48329c4bb7a44ca88da9371cb9  static/js/tocador.js
 25b9d5e67ecb0c9eeff95e2572de64ac885a0a0bf1992ab5b01a59a717d7c60b  static/js/tv.js
 4ba255d6c8d24294b2912354ec2cff687a04fe0bf4b4a2c5730d3820f6aae0fb  static/js/vitrine.js
 26cd2794edfca869510078c7525f8673199fe45152899533cc2b811602f493d0  static/js/vitrola.js
 f766bad3e3398c690024eee2d8840617f8e6cd7f841df7f31ff805b45d6fa194  static/manifest.webmanifest
-c6a82298269103bbd950d6fc34ca81a56c707532dc36c5c9714ffde3d4f82d2f  static/sw.js
+edd39bbf39f2b7a6be38dd21b64ade778114085ddeb55d94bf9577aed446c17f  static/sw.js
 53decfa54955fd5e2702536e12cb7e9a84a73a619536b38ed4ec1e99e34008d6  static/tv/app.js
 8e19e49f2d42d4c27b9edd344d3f4a886bbf4927973340c8e225426c94ec9d27  static/tv/braco-curvo-deitada.webp
 81e1ece6cee0829b9679f8d81256fba849387da9fb2bf27ddaa353e3781e2e49  static/tv/braco-curvo-topo.webp
