@@ -1,0 +1,25 @@
+/* Vitrine da aba Albuns. A sombra de uma capa na outra e pintada na propria capa de baixo: sombra solta apareceria cortada nas beiradas. As posicoes vem de vitrine.js; aqui, a inclinacao, a luz e as letras. */
+.com-vitrine .miolo{padding-bottom:0}.vt{position:relative;margin:0 -1.15rem}.vt-espaco{position:relative}.vt-palco{position:sticky;top:0;overflow:hidden}
+.vt-al{position:absolute;top:0;display:block;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline-offset:-4px}
+.vt:not(.de-lado) .vt-al{left:0;right:2.1rem;height:calc(var(--t)*.8236)}.vt.sem-letras:not(.de-lado) .vt-al{right:0}
+.vt-capa{position:relative;display:block;width:var(--t);height:var(--t);margin:0 auto;border-radius:.45rem;overflow:hidden;transform-origin:50% 0;transform:perspective(calc(var(--t)*5)) rotateX(45deg)}
+.vt-capa img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .18s}.vt-capa img.on{opacity:1}
+.vt-capa::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(rgb(255 255 255/.1),transparent 8%,rgb(0 0 0/.12) 16%,rgb(0 0 0/.46) 25%);box-shadow:inset 0 1.5px 0 rgb(255 255 255/.5);transition:opacity .2s}
+.vt-capa::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1.5px 0 rgb(255 255 255/.5);z-index:1}.foco .vt-capa::after{opacity:0}.vt-al:active .vt-capa{filter:brightness(1.06)}
+.vt-nome{position:absolute;left:0;top:0;z-index:0;padding:0 1rem;text-align:center;pointer-events:none}.vt-nome b{display:block;font-size:1.2rem;font-weight:700;letter-spacing:-.02em;line-height:1.25}.vt-nome p{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:1.5rem}.vt-nome small{font-size:.92rem;color:var(--texto2)}.vt-nome b,.vt-nome small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vt-nome .selo{flex:none;font-size:.72rem;padding:.08rem .4rem}
+/* letras */
+.vt-letras{position:fixed;right:max(0px,calc(50% - 38rem));z-index:3;width:2.1rem;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-size:.78rem;font-weight:650;color:var(--texto2);touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.vt-letras span{flex:1 1 0;min-height:0;width:1.25rem;max-height:1.25rem;display:grid;place-content:center;line-height:1;border-radius:.7rem;transition:background-color .12s,color .12s}.vt-letras .sem{opacity:.34}.vt-letras .on{background:var(--texto);color:var(--fundo)}.sem-letras .vt-letras{display:none}
+.vt-bolha{position:fixed;right:calc(max(0px,50% - 38rem) + 3.2rem);top:0;z-index:4;width:4.8rem;height:4.8rem;border-radius:50%;display:grid;place-items:center;background:var(--texto);color:var(--fundo);font-size:2.5rem;font-weight:750;letter-spacing:-.03em;opacity:0;scale:.6;pointer-events:none;box-shadow:0 .6rem 1.8rem rgb(0 0 0/.35);transition:opacity .16s,scale .26s cubic-bezier(.2,.9,.3,1.1)}.na-letra .vt-bolha{opacity:1;scale:1}
+/* tela deitada: capas de lado, letras embaixo */
+.vitrine-deitada.com-vitrine{overflow:hidden}.vitrine-deitada.com-vitrine .miolo{height:100%;display:flex;flex-direction:column;max-width:none;padding-bottom:calc(var(--pe) + .3rem + env(safe-area-inset-bottom))}.vitrine-deitada.com-vitrine .filtros{flex:none}
+.vt.de-lado{flex:1;min-height:0;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}.vt.de-lado::-webkit-scrollbar{display:none}.de-lado .vt-palco{left:0}
+.de-lado .vt-al{left:0;width:calc(var(--t)*.8236);height:var(--t);top:calc(var(--t)*.0825 + .3rem)}.de-lado .vt-capa{margin:0;transform-origin:0 50%;transform:perspective(calc(var(--t)*5)) rotateY(-45deg)}
+.de-lado .vt-capa::after{background:linear-gradient(90deg,rgb(255 255 255/.1),transparent 6%,rgb(0 0 0/.12) 12%,rgb(0 0 0/.46) 20%)}.de-lado .vt-capa::after,.de-lado .vt-capa::before{box-shadow:inset 1.5px 0 0 rgb(255 255 255/.5)}
+.de-lado .vt-nome{top:calc(var(--t)*1.165 + .75rem)}.vt.de-lado .vt-letras{position:fixed;right:auto;top:auto;bottom:calc(var(--pe) + .4rem + env(safe-area-inset-bottom));flex-direction:row;height:1.8rem}.de-lado .vt-letras span{height:1.25rem;width:auto;max-width:1.7rem;padding-top:.1rem}
+.vt.de-lado .vt-bolha{right:auto;left:0;top:auto;bottom:calc(var(--pe) + 3.2rem + env(safe-area-inset-bottom))}
+@media(orientation:landscape) and (max-height:560px){.com-vitrine .miolo{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 1rem;padding-top:calc(.6rem + env(safe-area-inset-top))}.com-vitrine .filtros{display:none}.com-vitrine .cabeca{margin:0}.com-vitrine .cabeca h1{font-size:1.6rem}.com-vitrine .procura{margin:0}.com-vitrine .achadas{display:none}.com-vitrine .vt{grid-column:1/-1}.com-vitrine .vt-nome{top:calc(var(--t)*1.165 + .5rem)}}
+/* o botao que troca vitrine e grade */
+.cabeca .vista{background:var(--papel)}.cabeca .ordem{min-width:0}.cabeca .ordem select{max-width:100%;text-overflow:ellipsis}
+.sem-movimento .vt-bolha{scale:1}

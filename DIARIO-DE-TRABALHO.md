@@ -16,6 +16,8 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - [x] Favoritos e notas (versão 2)
 - [x] Playlists (versão 3)
 - [x] Disco 1 e 2 (versão 4); interface própria da TV (versão 5)
+- [x] Vitrine na aba Álbuns (versão 6)
+- [ ] Tocadores novos: 8 ideias desenhadas, esperando ele escolher
 - [ ] Fila: "Tocar a seguir" (o Igor deixou para depois)
 - [ ] Letra das músicas (25/12: o Igor não está pensando nisso por enquanto)
 
@@ -39,6 +41,7 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 16. Virar é só para álbum que tem 2 discos de fato: do disco 1 para o disco 2. Álbum de um disco não vira e não tem lado A e B.
 17. O toca-discos não pode sair do lugar por causa do tamanho do nome da música.
 18. (25/12) A TV não usa o padrão do celular: tem interface própria, no funcionamento da Apple TV, com braço 3D e animações leves.
+19. (26/12) Aba Álbuns em vitrine: na vertical, capas viradas para trás com letras na direita; na horizontal, capas de lado com as letras embaixo ou em cima, no mesmo sentido em que os álbuns andam.
 
 ## Escolhas do Claude (fáceis de mudar)
 - Virar o disco começa desligado. "Eu viro" só espera com o toca-discos na tela; fechado ou com a tela apagada, vira sozinho. Vale para Ouvir álbum; música solta vira sem esperar; playlist não vira.
@@ -121,3 +124,10 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 
 ### 25/12/2026 - versão 5.3: menu de cima da TV
 - Na TV do Igor, a música tocando ficava por cima de "Ajustes": tinha lugar fixo, e a letra da Mi Box é mais larga que a daqui. Agora ela só usa o espaço que sobra ao lado do menu (há teste com letra mais larga).
+
+### 26/12/2026 - versão 6: vitrine de álbuns
+- Pedido do Igor, conferido por imagens antes de fazer. Em pé (celular), deitada (computador, celular de lado) e na TV.
+- Escolhas do Claude: letras embaixo na deitada; a capa do foco abre inteira, com nome, artista e qualidade; tocar num pedaço traz o álbum, tocar de novo abre; a grade continua num botão ao lado da ordem (ajuste `vista`, vale para celular e TV); procurando algo ou na página de um artista, sempre grade; sem ordem alfabética (mais novos, ano, nota), sem letras.
+- Achado: sombra solta aparecia cortada nas beiradas no tema claro; agora é pintada na capa de baixo.
+- Peso na TV, medido aqui com o processador 6 vezes mais lento e sem placa de vídeo: 20 setas dão 2,7 s de trabalho na vitrine e 1,0 s na grade. Por tecla só andam o trilho, a capa que abre e o nome.
+- NÃO verificado em aparelho real: fluidez no Moto G56 e na Mi Box.

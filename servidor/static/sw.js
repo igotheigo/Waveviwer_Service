@@ -1,6 +1,6 @@
 /* Rede primeiro; sem rede, usa a ultima copia da casca (pagina, estilos, codigo). Musicas, capas e contas nunca ficam guardadas aqui. */
-const CASCA = 'wv-casca-9';
-const ARQ = ['/', '/css/base.css', '/css/telas.css', '/css/vitrola.css', '/css/tocador.css', '/js/app.js', '/js/nucleo.js', '/js/mola.js', '/js/vitrola.js', '/js/braco.js', '/js/lados.js', '/js/tv.js', '/js/som.js', '/js/gosto.js', '/js/playlists.js', '/js/tocador.js', '/js/ajustes.js', '/icones/icone.svg', '/manifest.webmanifest'];
+const CASCA = 'wv-casca-10';
+const ARQ = ['/', '/css/base.css', '/css/telas.css', '/css/vitrine.css', '/css/vitrola.css', '/css/tocador.css', '/js/app.js', '/js/nucleo.js', '/js/mola.js', '/js/vitrine.js', '/js/vitrola.js', '/js/braco.js', '/js/lados.js', '/js/tv.js', '/js/som.js', '/js/gosto.js', '/js/playlists.js', '/js/tocador.js', '/js/ajustes.js', '/icones/icone.svg', '/manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CASCA).then((c) => c.addAll(ARQ))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CASCA).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

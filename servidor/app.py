@@ -26,7 +26,7 @@ from biblioteca import MIME, NATIVO, sem_acento
 
 HERE = Path(__file__).resolve().parent
 USER_RE = re.compile(r"^[a-z0-9_.-]{3,32}$")
-OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real"), "braco": ("curvo", "reto"), "lados": ("nao", "sozinho", "eu")}
+OPCOES = {"tema": ("auto", "claro", "escuro"), "visao": ("deitada", "topo"), "disco": ("capa", "preto"), "giro": ("calmo", "real"), "braco": ("curvo", "reto"), "lados": ("nao", "sozinho", "eu"), "vista": ("vitrine", "grade")}
 FIXAS = {"favoritos": "Favoritos", "avaliadas": "Avaliadas", "mais-ouvidas": "Mais ouvidas"}      # sempre existem e nao se apagam
 MAX_FOTO = 12 * 1024 * 1024
 CHAVES = ("reduz_movimento", "reduz_transparencia", "som_agulha")

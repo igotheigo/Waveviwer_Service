@@ -11,6 +11,7 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `mola.js` - molas, impulso, resistência na borda
 - `vitrola.js` - o toca-discos em 3D (só CSS): troca completa (um relógio que anda para a frente e para trás), troca rápida (`trocaRapida`: dois discos em molas que se revezam), virar de lado (`virar`: relógio `tv`), braço, agulha, giro, pintura do disco
 - `braco.js` - braço, agulha, contrapeso, base e apoio em WebGL (curvo e reto), com reflexo, sombra macia e modo leve para aparelho fraco. Sem WebGL, a vitrola usa o braço simples de CSS
+- `vitrine.js` - a vitrine da aba Álbuns (em pé e deitada): a rolagem do aparelho dá a posição, letras, legenda. Visual em `css/vitrine.css`. A da TV é outra: `Vitrine` e `Letras` em `tv/foco.js`, montadas em `tv/telas.js`
 - `lados.js` - os discos do álbum, que são também onde o disco vira (álbum de um disco só nunca vira), e os títulos "Disco 1" e "Disco 2" da lista
 - `tv.js` - só a escolha "Modo TV" dos Ajustes e o Voltar do app Android num celular. Quem manda a TV para `/tv/` é o começo do `index.html`
 - `som.js` - motor de som: modos `album`, `solta` e `lista` (playlists; cada faixa traz o disco dela em `alb`; `lugar` = onde guardar o ponto em que parou), dois `<audio>` para emendar as faixas, tela de bloqueio, gravação do lugar

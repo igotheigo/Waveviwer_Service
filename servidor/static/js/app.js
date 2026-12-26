@@ -1,7 +1,8 @@
 /* Liga as telas (rotas) e desenha o lobby, a biblioteca e a pagina do album. */
-import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
+import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, faltam, folha, formato, guardarPrefs, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
 import { abre, escutaViva, fecha, montarTocador, reiniciarTocador, tocarAlbum, tocarSolta, voltarAoDisco } from './tocador.js';
 import { som } from './som.js';
+import { Vitrine, letraDe } from './vitrine.js';
 import { titulosDe } from './lados.js';
 import { porEmPlaylist, telaPlaylist, telaPlaylists } from './playlists.js';
 import { aprenderAlbum, aprenderBiblioteca, coracao, ehFavorito, estrelas, folhaMusica, notaDe, notinha, numero, ouvirGosto } from './gosto.js';
@@ -63,11 +64,12 @@ const F = { texto: '', nivel: '', ordem: 'artista', artista: '' };
 let todos = null;
 async function telaAlbuns(raiz) {
   if (!raiz.dataset.pronta) {
-    raiz.innerHTML = `<div class="miolo"><header class="cabeca"><h1>Álbuns</h1><span class="do-artista"></span><label class="ordem"><span class="so-leitor">Ordem</span><select><option value="artista">Por artista</option><option value="chegou">Mais novos aqui</option><option value="ano">Por ano</option><option value="nome">Por nome</option><option value="nota">Pela sua nota</option></select></label></header>
+    raiz.innerHTML = `<div class="miolo"><header class="cabeca"><h1>Álbuns</h1><span class="do-artista"></span><button type="button" class="redondo vista"></button><label class="ordem"><span class="so-leitor">Ordem</span><select><option value="artista">Por artista</option><option value="chegou">Mais novos aqui</option><option value="ano">Por ano</option><option value="nome">Por nome</option><option value="nota">Pela sua nota</option></select></label></header>
       <div class="procura vidro"><label>${ic('busca')}<input type="search" placeholder="Álbum, artista ou música" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search"></label></div>
-      <div class="filtros" role="group" aria-label="Qualidade"></div><div class="achadas"></div><div class="grade"></div></div>`;
+      <div class="filtros" role="group" aria-label="Qualidade"></div><div class="achadas"></div><div class="grade"></div><div class="vt" hidden></div></div>`; raiz.vitrine = new Vitrine($('.vt', raiz), raiz);
     raiz.dataset.pronta = 1; let t = 0; const i = $('input', raiz);
     i.oninput = () => { F.texto = i.value; if (F.artista) location.replace('#/albuns'); mostrar(); clearTimeout(t); t = setTimeout(musicas, 180); }; i.onkeydown = (e) => { if (e.key === 'Enter') i.blur(); };
+    $('.vista', raiz).onclick = () => { guardarPrefs({ vista: prefs().vista === 'grade' ? 'vitrine' : 'grade' }); raiz.scrollTop = 0; mostrar(); };
     $('select', raiz).onchange = (e) => { F.ordem = e.target.value; mostrar(); };
     $('.filtros', raiz).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; F.nivel = b.dataset.n; mostrar(); };
   }
@@ -79,7 +81,11 @@ async function telaAlbuns(raiz) {
     if (cx.dataset.a !== (dono ? dono.ordem : '')) { cx.dataset.a = dono ? dono.ordem : ''; cx.replaceChildren(...(dono ? [coracao('artista', dono.ordem, dono.artista)] : [])); }
     $('.filtros', raiz).innerHTML = [['', 'Todos', base.length], ...['hires', '24bits', 'cd', 'perda'].map((k) => [k, NIVEL[k], n[k] || 0])].filter((x) => x[2] || !x[0]).map(([k, t, q]) => `<button type="button" data-n="${k}" aria-pressed="${F.nivel === k}">${t}<small>${q.toLocaleString('pt-BR')}</small></button>`).join('');
     const l = base.filter((a) => !F.nivel || a.nivel === F.nivel), o = { chegou: (a, b) => b.chegou - a.chegou || b.id - a.id, ano: (a, b) => b.ano - a.ano || a.ordem.localeCompare(b.ordem), nome: (a, b) => a.busca.localeCompare(b.busca), nota: (a, b) => notaDe('album', b.id) - notaDe('album', a.id) }[F.ordem]; if (o) l.sort(o);
-    $('.grade', raiz).innerHTML = l.map((a) => cartao(a, F.ordem === 'nota' ? (notaDe('album', a.id) ? `★ ${numero(notaDe('album', a.id))} · ${a.artista}` : a.artista) : F.artista ? String(a.ano || '') : a.artista + (F.ordem === 'ano' && a.ano ? `, ${a.ano}` : ''))).join('') || `<p class="dica nada">${todos.length ? 'Nenhum álbum com isso.' : 'Nenhum álbum ainda.'}</p>`;
+    const sub = (a) => (F.ordem === 'nota' ? (notaDe('album', a.id) ? `★ ${numero(notaDe('album', a.id))} · ${a.artista}` : a.artista) : F.artista ? String(a.ano || '') : a.artista + (F.ordem === 'ano' && a.ano ? `, ${a.ano}` : ''));
+    // vitrine ou grade, a escolha da pessoa. Procurando algo ou na pagina de um artista sao poucos albuns: sempre grade
+    const quer = prefs().vista !== 'grade', vit = quer && !ps.length && !F.artista && l.length > 0, bv = $('.vista', raiz), vt = $('.vt', raiz); bv.hidden = !!F.artista || !todos.length; bv.innerHTML = ic(quer ? 'grade' : 'vitrine'); bv.setAttribute('aria-label', quer ? 'Ver em grade' : 'Ver em vitrine'); bv.title = quer ? 'Grade' : 'Vitrine';
+    raiz.classList.toggle('com-vitrine', vit); vt.hidden = !vit; $('.grade', raiz).hidden = vit; if (vit) { $('.grade', raiz).innerHTML = ''; raiz.vitrine.por(l, { sub, chave: `${F.ordem}|${F.nivel}|`, letra: F.ordem === 'artista' ? (a) => letraDe(a.ordem) : F.ordem === 'nome' ? (a) => letraDe(a.busca) : null }); return; }
+    $('.grade', raiz).innerHTML = l.map((a) => cartao(a, sub(a))).join('') || `<p class="dica nada">${todos.length ? 'Nenhum álbum com isso.' : 'Nenhum álbum ainda.'}</p>`;
   }
   let pedido = 0;
   async function musicas() {

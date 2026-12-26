@@ -382,6 +382,7 @@ ver("tudo o que o sw.js guarda existe", all(cli().get(x).status_code == 200 for 
 # ---- app da TV: endereco curto, sem entrar
 r = cli().get("/app.apk")
 ver("o app da TV baixa sem entrar", r.status_code == 200 and r.data[:4] == b"PK\x03\x04" and b"classes.dex" in r.data and "attachment" in r.headers["Content-Disposition"], r.status_code)
+ver("ajuste vitrine ou grade", c.patch("/api/me/prefs", json={"vista": "grade"}, headers=H).json["vista"] == "grade" and c.patch("/api/me/prefs", json={"vista": "x"}, headers=H).status_code == 400)
 ver("ajuste de virar o disco", c.patch("/api/me/prefs", json={"lados": "eu"}, headers=H).json["lados"] == "eu" and c.patch("/api/me/prefs", json={"lados": "x"}, headers=H).status_code == 400)
 
 # ---- discos: etiqueta, pasta, nome do arquivo ou nome do album

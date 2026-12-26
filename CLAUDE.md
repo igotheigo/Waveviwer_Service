@@ -21,3 +21,4 @@
     - lista e grade só criam o que está perto do foco; o foco anda por fileiras, sem medir a página.
     - Mudou o braço em `braco.js`? Rode `python ferramentas/assar_braco.py` para refazer as imagens do braço da TV.
 17. A chave que assina o APK nunca vai para o repositório. Atualização do app precisa da mesma chave (cópia no Projeto: `waveviwer/apk-chave-assinatura.txt`).
+18. **A aba Álbuns é uma vitrine**, com a grade como opção: tela em pé, capas viradas para trás e letras na direita; tela deitada (TV, computador, celular de lado), capas de lado e letras embaixo. As letras seguem sempre o sentido em que os álbuns andam. Só existem na página as capas à vista.

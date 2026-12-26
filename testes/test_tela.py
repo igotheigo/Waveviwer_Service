@@ -213,12 +213,165 @@ def lados_e_tv(b):
     c.close()
 
     modo_tv(b, u2, estado, ids)
+    vitrine(b, u2, estado)
     s2.shutdown()
 
 
 ONDE = """()=>{const ps=[...document.querySelectorAll('#paineis .painel.on')], toc=document.body.classList.contains('com-tocador'), raiz=ps.length?ps[ps.length-1]:toc?document.querySelector('#tocador'):null;
   const l=(raiz?[raiz,...raiz.querySelectorAll('.foco')].filter(e=>e.matches('.foco')):[...document.querySelectorAll('#palco .foco,#abas .foco')]).filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
   return {n:l.length, camada:ps.length?'painel':toc?'toca':'tela', h:location.hash, l:l.map(e=>{const b=e.getBoundingClientRect(); return {c:e.className,t:(e.getAttribute('aria-label')||e.innerText||'').replace(/\\n/g,' '),cabe:b.left>=-2&&b.top>=-2&&b.right<=innerWidth+2&&b.bottom<=innerHeight+2}})}}"""
+
+
+GRADE = "import('/js/nucleo.js').then(m=>m.guardarPrefs({vista:'grade'}))"
+
+
+def vista(pg, u, v):
+    pg.request.patch(u + "api/me/prefs", data=json.dumps({"vista": v}), headers={"X-WV": "1", "Content-Type": "application/json"})
+
+
+def vitrine(b, u, estado):
+    """Aba Albuns em vitrine: tela em pe (capas para tras, letras na direita), deitada (de lado, letras embaixo) e TV."""
+    nomes = ["%s %s" % (x, y) for x in "Alma Brisa Cais Dona Eco Farol Gil Horta Ilha Lina Oca Pedra Rosa Trio Zeca".split() for y in ("Azul", "do Norte")]
+
+    def pagina(**k):
+        c = b.new_context(locale="pt-BR", service_workers="block", storage_state=estado, **k)
+        pg = vigia(c.new_page())
+        vista(pg, u, "vitrine")
+        d = json.loads(pg.request.get(u + "api/albuns").text())
+        um = [a for a in d["albuns"] if a["capa"]]
+        d["albuns"] = [{**um[n % len(um)], "id": 9000 + n, "nome": "Disco %d" % n, "artista": nomes[n // 20], "ordem": nomes[n // 20].lower(), "busca": ("disco %d %s" % (n, nomes[n // 20])).lower()} for n in range(600)]
+        pg.route("**/api/albuns", lambda r: r.fulfill(json=d))
+        return c, pg
+
+    E = "(()=>{const v=document.querySelector('#albuns').vitrine; return {i:v.i,p:v.p,lado:v.lado,n:v.nos.size,nome:document.querySelector('.vt-nome b').textContent,letra:(v.letras.querySelector('.on')||{}).textContent}})()"
+    c, pg = pagina(viewport={"width": 412, "height": 892}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    e = lambda: pg.evaluate(E)  # noqa: E731
+    pg.goto(u + "#/albuns")
+    pg.wait_for_selector(".vt-al.foco")
+    pg.wait_for_timeout(500)
+    foto(pg, "vitrine-em-pe")
+    larga(pg, "vitrine em pe")
+    ver("vitrine: em pe, comeca no primeiro, na letra A", (e()["i"], e()["lado"], e()["letra"]) == (0, False, "A"), e())
+    ver("vitrine: a primeira capa encosta no cabecalho", pg.evaluate("document.querySelector('.vt-al.foco').getBoundingClientRect().top-document.querySelector('.filtros').getBoundingClientRect().bottom") < 40)
+    ver("vitrine: 600 albuns, so as capas a vista", e()["n"] < 26, e()["n"])
+    cdp = c.new_cdp_session(pg)
+
+    def dedo(x0, y0, x1, y1, solta=True):
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]})
+        for k in range(1, 9):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * k / 8, "y": y0 + (y1 - y0) * k / 8}]})
+            pg.wait_for_timeout(16)
+        if solta:
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    INTEIRO = "(()=>{const v=document.querySelector('#albuns').vitrine; return Math.abs(v.p-Math.round(v.p))<.03 && v.i>%d})()"
+    dedo(180, 640, 180, 250)
+    pg.wait_for_function(INTEIRO % 2, timeout=6000)
+    ver("vitrine: rolar para e assenta em um album", e()["nome"] == "Disco %d" % e()["i"], e())
+    # as faixas de cada capa: todas a vista, em ordem, sem buraco
+    topos = pg.evaluate("[...document.querySelectorAll('.vt-al')].sort((a,b)=>a.dataset.i-b.dataset.i).map(a=>[+a.dataset.i,Math.round(new DOMMatrix(getComputedStyle(a).transform).m42)])")
+    passos = [b2[1] - a2[1] for a2, b2 in zip(topos, topos[1:])]
+    ver("vitrine: um pedaco de cada capa, e so a do foco inteira", max(passos) > 200 and sorted(passos)[-2] < 70 and min(passos) > 25, passos)
+    r = pg.locator(".vt-letras").bounding_box()
+    ver("vitrine: em pe, letras na direita", r["x"] > 370 and r["height"] > 400, r)
+    dedo(r["x"] + 16, r["y"] + 10, r["x"] + 16, r["y"] + r["height"] * 0.61, solta=False)
+    pg.wait_for_timeout(200)
+    x = e()
+    ver("vitrine: dedo na letra pula para ela, com a letra grande", x["letra"] == "P" and pg.inner_text(".vt-bolha") == "P" and pg.evaluate("getComputedStyle(document.querySelector('.vt-bolha')).opacity") > "0.5" and x["i"] == 440, x)
+    foto(pg, "vitrine-letra")
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    pg.wait_for_timeout(400)
+    alvo = e()["i"] + 3
+    b1 = pg.locator('.vt-al[data-i="%d"]' % alvo).bounding_box()
+    pg.touchscreen.tap(150, b1["y"] + 20)
+    pg.wait_for_function("i=>document.querySelector('#albuns').vitrine.i===i", arg=alvo, timeout=4000)
+    ver("vitrine: tocar num pedaco traz o album, sem abrir", pg.evaluate("location.hash") == "#/albuns")
+    pg.wait_for_timeout(500)
+    b1 = pg.locator(".vt-al.foco").bounding_box()
+    pg.touchscreen.tap(150, b1["y"] + 100)
+    pg.wait_for_function("id=>location.hash==='#/album/'+id", arg=9000 + alvo, timeout=4000)
+    pg.go_back()
+    pg.wait_for_timeout(600)
+    ver("vitrine: tocar no aberto abre a pagina, e voltar cai no mesmo", e()["i"] == alvo, e())
+    # vira o celular: mesma capa, de lado, letras embaixo
+    pg.set_viewport_size({"width": 892, "height": 412})
+    pg.wait_for_timeout(500)
+    r, n = pg.locator(".vt-letras").bounding_box(), pg.locator(".vt-nome").bounding_box()
+    ver("vitrine: deitada, a mesma capa, de lado", e()["i"] == alvo and e()["lado"], e())
+    ver("vitrine: deitada, letras embaixo do nome e acima do menu", r["width"] > 500 and r["y"] >= n["y"] + n["height"] - 8 and r["y"] + r["height"] <= pg.locator("#barra").bounding_box()["y"] + 1, (r, n))
+    ver("vitrine: deitada, a pagina nao passa da borda", pg.evaluate("document.documentElement.scrollWidth<=innerWidth && document.querySelector('#albuns').scrollHeight<=innerHeight"))
+    foto(pg, "vitrine-deitada")
+    dedo(600, 150, 330, 150)
+    pg.wait_for_function(INTEIRO % alvo, timeout=6000)
+    ver("vitrine: deitada, desliza para os lados", e()["i"] > alvo + 2, e())
+    pg.set_viewport_size({"width": 412, "height": 892})
+    pg.wait_for_timeout(500)
+    onde = e()["i"]
+    pg.click("#albuns .vista")
+    pg.wait_for_selector("#albuns .grade .cartao")
+    ver("vitrine: o botao troca para a grade", pg.locator(".vt").is_hidden() and pg.locator("#albuns .grade .cartao").count() == 600)
+    pg.click("#albuns .vista")
+    pg.wait_for_selector(".vt-al.foco")
+    ver("vitrine: e de volta, no mesmo album", e()["i"] == onde, e())
+    pg.select_option("#albuns select", "chegou")
+    pg.wait_for_timeout(200)
+    ver("vitrine: sem ordem alfabetica, sem letras", pg.locator(".vt-letras").is_hidden())
+    pg.fill("#albuns input", "disco 59")
+    pg.wait_for_selector("#albuns .grade .cartao")
+    ver("vitrine: procurando, mostra em grade", pg.locator(".vt").is_hidden() and pg.locator("#albuns .grade .cartao").count() == 16, pg.locator("#albuns .grade .cartao").count())
+    c.close()
+    # computador: roda do mouse e setas
+    c, pg = pagina(viewport={"width": 1280, "height": 760})
+    pg.goto(u + "#/albuns")
+    pg.wait_for_selector(".vt-al.foco")
+    pg.mouse.move(500, 450)
+    pg.mouse.wheel(0, 500)
+    pg.wait_for_function(INTEIRO % 3, timeout=6000)
+    pg.wait_for_timeout(300)
+    n = e()["i"]
+    pg.locator(".vt-al.foco").focus()
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_function("i=>document.querySelector('#albuns').vitrine.i===i", arg=n + 1, timeout=4000)
+    ver("vitrine: no computador, roda do mouse e setas", e()["lado"] and "foco" in pg.evaluate("document.activeElement.className"), e())
+    foto(pg, "vitrine-computador")
+    c.close()
+    # TV
+    c, pg = pagina(viewport={"width": 960, "height": 540}, device_scale_factor=2, user_agent="Mozilla/5.0 (Linux; Android 9; MIBOX4) AppleWebKit/537.36 Chrome/120 Safari/537.36")
+    pg.goto(u + "tv/#/albuns")
+    pg.wait_for_selector(".vtr.aberto")
+    pg.wait_for_timeout(500)
+
+    def k(*ks, pausa=60):
+        for x in ks:
+            pg.keyboard.press(x)
+            pg.wait_for_timeout(pausa)
+
+    nome = lambda: pg.inner_text(".vtr-nome b")  # noqa: E731
+    k(*["ArrowRight"] * 5, pausa=120)
+    pg.wait_for_timeout(450)
+    ver("TV, vitrine: setas passam os albuns", nome() == "Disco 5" and pg.locator(".vtr.foco").count() == 1 and pg.locator(".vtr.aberto").count() == 1, nome())
+    ver("TV, vitrine: 600 albuns, poucas capas", pg.locator(".vtr").count() < 40, pg.locator(".vtr").count())
+    foto(pg, "tv-vitrine")
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(60)
+    ver("TV, vitrine: por tecla so andam o trilho, a capa e o nome", pg.evaluate("document.getAnimations().filter(a=>a.transitionProperty==='transform').length") <= 3)
+    k("ArrowDown")
+    ver("TV, vitrine: baixo vai para as letras", pg.inner_text(".vtr-letras .foco") == "A")
+    k("ArrowRight", "ArrowRight", pausa=150)
+    ver("TV, vitrine: andar nas letras leva os albuns junto", nome() == "Disco 80" and pg.inner_text(".vtr-letras .foco") == "C", nome())
+    ver("TV, vitrine: tudo cabe sem rolar", pg.evaluate("document.querySelector('.vtr-letras').getBoundingClientRect().bottom") < 530)
+    k("Enter", "Enter")
+    pg.wait_for_function("location.hash==='#/album/9080'", timeout=4000)
+    ver("TV, vitrine: OK volta para a capa, e OK abre", True)
+    pg.evaluate("__wvVoltar()")
+    pg.wait_for_selector(".vtr.foco")
+    ver("TV, vitrine: Voltar cai no mesmo album", nome() == "Disco 80", nome())
+    k("ArrowUp", *["ArrowRight"] * 7)
+    k("Enter")
+    pg.wait_for_selector(".grade .cartao")
+    ver("TV, vitrine: da para trocar para a grade", pg.locator(".vtr").count() == 0)
+    c.close()
+    ERR[:] = [x for x in ERR if "404" not in x]
 
 
 def modo_tv(b, u, estado, ids):
@@ -228,6 +381,7 @@ def modo_tv(b, u, estado, ids):
     pg = vigia(c.new_page())
     pg.add_init_script("""window.__acesa=[]; window.WaveApp={tv:()=>true,endereco:()=>'http://100.80.17.50:4535/',acesa:(v)=>__acesa.push(v),trocar:()=>{window.__trocou=1},versao:()=>'1.0'};
       window.__gl=0; const g=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){ if(/webgl/.test(t)) window.__gl++; return g.call(this,t,...a) }""")
+    vista(pg, u, "grade")
     pg.goto(u)
     pg.wait_for_selector(".heroi")
     pg.wait_for_timeout(400)
@@ -404,6 +558,7 @@ def modo_tv(b, u, estado, ids):
     um = d["albuns"][0]
     d["albuns"] = [{**um, "id": 9000 + n, "nome": "Album %04d" % n} for n in range(3000)]
     pg.route("**/api/albuns", lambda r: r.fulfill(json=d))
+    vista(pg, u, "grade")
     pg.goto(u + "tv/#/albuns")
     pg.wait_for_selector(".albuns .cartao")
     pg.wait_for_timeout(300)
@@ -448,6 +603,7 @@ with sync_playwright() as p:
     larga(pg, "lobby")
 
     est = lambda: pg.evaluate(EST)  # noqa: E731
+    pg.evaluate(GRADE)
 
     def abre(nome):
         pg.evaluate("location.hash='#/albuns'")
@@ -955,6 +1111,7 @@ with sync_playwright() as p:
     ERR[:] = [e for e in ERR if "401" not in e]
 
     # ---- computador, celular deitado, TV
+    pc.evaluate(GRADE)
     pc.evaluate("location.hash='#/albuns'")
     pc.wait_for_selector("#albuns .cartao")
     pc.click("#albuns .cartao:has-text('Rádio Madrugada')")

@@ -4,7 +4,8 @@ import { aprenderAlbum, aprenderBiblioteca, aprenderFaixas, aprenderFavoritos, d
 import { discosDe, titulosDe } from '../js/lados.js';
 import { som } from '../js/som.js';
 import { escutaViva, tocarAlbum, tocarLista, tocarSolta, voltarAoDisco } from '../js/tocador.js';
-import { Fileira, Grade, Lista, Tela } from './foco.js';
+import { letraDe } from '../js/vitrine.js';
+import { Fileira, Grade, Letras, Lista, Tela, Vitrine } from './foco.js';
 import { menu, pedirNota } from './painel.js';
 
 export const vaiPara = (h) => { location.hash = h; };
@@ -41,14 +42,28 @@ export async function telaOuvindo() {
 const ORDENS = [['artista', 'Por artista'], ['chegou', 'Mais novos'], ['ano', 'Por ano'], ['nome', 'Por nome'], ['nota', 'Sua nota']], A = { ordem: 'artista', hires: false, em: {} };
 export const biblioteca = async () => { const d = await api('GET', '/api/albuns'); aprenderBiblioteca(d); return d.albuns; };
 const grade = (l, op = {}) => new Grade(el('<div class="grade"></div>'), l, { colunas: 6, altura: 12.6, desenha: (a) => cartao(a, op.sub ? op.sub(a) : undefined, { ja: false }), ok: (a) => vaiPara('#/album/' + a.id), ...op });
+/* a vitrine com o nome embaixo e as letras: devolve o elemento e as fileiras de foco */
+function vitrine(l, sub, letra) {
+  const e = el('<div class="vitrine-tv"><div class="vtr-palco"></div><div class="vtr-nome"><b></b><p><small></small></p></div><div class="vtr-letras"></div></div>'), nome = e.querySelector('.vtr-nome'), caixa = e.querySelector('.vtr-letras'); let barra = null;
+  const primeiro = new Map(); if (letra) l.forEach((a, i) => { const c = letra(a); if (!primeiro.has(c)) primeiro.set(c, i); });
+  const v = new Vitrine(e.querySelector('.vtr-palco'), l, { ok: (a) => vaiPara('#/album/' + a.id), desenha: (a) => el(`<div class="vtr-capa" style="background:${cor(a)}">${img(a, 'p', false)}</div>`) });
+  v.aoMudar = (a) => { nome.querySelector('b').textContent = a.nome; nome.querySelector('small').textContent = sub ? sub(a) : a.artista; const s = nome.querySelector('.selo'), h = selo(a); if (s) s.remove(); if (h) nome.querySelector('p').append(el(h)); const x = v.inicio() + 5.8, w = Math.min(24, 2 * Math.min(x, 60 - x)), m = x - w / 2; nome.style.width = w.toFixed(2) + 'rem'; nome.style.transform = `translate3d(${m.toFixed(2)}rem,0,0)`; if (barra) barra.marca(letra(a)); };
+  if (primeiro.size > 1) {
+    const abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']; if (primeiro.has('#')) abc[primeiro.get('#') ? 'push' : 'unshift']('#'); const itens = []; for (const c of abc) { const s = el(`<span class="${primeiro.has(c) ? '' : 'sem'}">${c}</span>`); caixa.append(s); if (primeiro.has(c)) itens.push({ el: s, letra: c, ok: () => t.volta() }); }
+    barra = new Letras(caixa, itens, (i) => v.vai(primeiro.get(i.letra), false, Math.abs(primeiro.get(i.letra) - v.c) > 12)); barra.marca(letra(l[v.c]));
+  }
+  const t = { el: e, v, barra, volta: () => {} }; v.aoMudar(l[v.c]); return t;
+}
 export async function telaAlbuns() {
   const todos = await biblioteca(), t = new Tela('albuns'), cab = el('<div class="botoes filtros"></div>'); let g = null; t.rolo.append(cab);
   const ord = { chegou: (a, b) => b.chegou - a.chegou || b.id - a.id, ano: (a, b) => b.ano - a.ano || a.ordem.localeCompare(b.ordem), nome: (a, b) => a.busca.localeCompare(b.busca), nota: (a, b) => notaDe('album', b.id) - notaDe('album', a.id) };
   const monta = () => {
-    const l = todos.filter((a) => !A.hires || a.nivel === 'hires'); if (ord[A.ordem]) l.sort(ord[A.ordem]); if (g) g.el.remove(); g = grade(l, { sub: A.ordem === 'nota' ? (a) => (notaDe('album', a.id) ? `★ ${numero(notaDe('album', a.id))} · ${a.artista}` : a.artista) : A.ordem === 'ano' ? (a) => `${a.ano || ''} ${a.artista}`.trim() : undefined }); t.rolo.append(g.el);
-    bs.forEach((b, i) => b.el.classList.toggle('marcado', i < ORDENS.length ? ORDENS[i][0] === A.ordem : A.hires)); t.poe([filtros, g]); t.grade = g;
+    const l = todos.filter((a) => !A.hires || a.nivel === 'hires'); if (ord[A.ordem]) l.sort(ord[A.ordem]); if (g) (g.caixa || g.el).remove(); const vit = prefs().vista !== 'grade' && l.length > 0; t.el.classList.toggle('na-vitrine', vit); vista.texto(vit ? 'Grade' : 'Vitrine'); const sub = A.ordem === 'nota' ? (a) => (notaDe('album', a.id) ? `★ ${numero(notaDe('album', a.id))} · ${a.artista}` : a.artista) : A.ordem === 'ano' ? (a) => `${a.ano || ''} ${a.artista}`.trim() : undefined; let barra = null;
+    if (vit) { const x = vitrine(l, sub, A.ordem === 'artista' ? (a) => letraDe(a.ordem) : A.ordem === 'nome' ? (a) => letraDe(a.busca) : null); g = x.v; g.caixa = x.el; barra = x.barra; x.volta = () => t.tecla('cima'); t.rolo.append(x.el); } else { g = grade(l, { sub }); t.rolo.append(g.el); }
+    bs.forEach((b, i) => b.el.classList.toggle('marcado', i < ORDENS.length ? ORDENS[i][0] === A.ordem : b !== vista && A.hires)); t.poe(barra ? [filtros, g, barra] : [filtros, g]); t.grade = g;
   };
-  const bs = [...ORDENS.map(([k, n]) => botao(n, '', () => { A.ordem = k; monta(); })), ...(todos.some((a) => a.nivel === 'hires') ? [botao('Só Hi-Res', '', () => { A.hires = !A.hires; monta(); })] : [])]; cab.append(...bs.map((b) => b.el)); const filtros = new Fileira(cab, bs, { c: ORDENS.findIndex(([k]) => k === A.ordem) });
+  const vista = botao('', '', () => { guardarPrefs({ vista: prefs().vista === 'grade' ? 'vitrine' : 'grade' }); monta(); });
+  const bs = [...ORDENS.map(([k, n]) => botao(n, '', () => { A.ordem = k; monta(); })), ...(todos.some((a) => a.nivel === 'hires') ? [botao('Só Hi-Res', '', () => { A.hires = !A.hires; monta(); })] : []), vista]; cab.append(...bs.map((b) => b.el)); const filtros = new Fileira(cab, bs, { c: ORDENS.findIndex(([k]) => k === A.ordem) });
   if (!todos.length) { t.rolo.replaceChildren(vazio('Nenhum álbum ainda', '')); return t; } monta(); t.r = 1; t.rola(false); return t;
 }
 export async function telaArtista(nome) {

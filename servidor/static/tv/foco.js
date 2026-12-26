@@ -41,6 +41,40 @@ export class Grade {
   faixa() { const t = this.el.offsetTop + this.linha * this.altura * rem(); return [t, t + this.altura * rem()]; }
 }
 
+/* ---------- vitrine: capas de lado em 45 graus, cada uma mostrando uma tira; a do foco aparece inteira, no meio.
+   Por tecla so se mexem o trilho e uma capa: as da esquerda e as da direita do foco andam juntas com o trilho. So existem as capas a vista.
+   desenha(dado) devolve a capa; aoMudar(dado, c) troca o nome embaixo */
+export class Vitrine {
+  constructor(el, dados, { lado = 14, passo = 2.2, largura = 60, desenha, ok, aoMudar, c = 0 }) {
+    Object.assign(this, { el, dados, lado, passo, largura, desenha, aoOk: ok, aoMudar, nos: new Map(), c: Math.max(0, Math.min(c, dados.length - 1)) }); this.aberta = lado * 0.8236; this.trilho = cria('vtr-trilho'); el.append(this.trilho); this.janela(false, true);
+  }
+  get vazia() { return !this.dados.length; }
+  /* nas pontas o foco encosta na borda, para nao sobrar vazio */
+  inicio(c = this.c) { const m = (this.largura - this.aberta) / 2; return Math.max(Math.min(m, 3 + c * this.passo * 0.6), Math.min(this.largura - this.aberta - 3, this.largura - this.aberta - 3 - (this.dados.length - 1 - c) * this.passo * 0.6)); }
+  janela(solta = false, ja = false) {
+    const c = this.c, x = this.inicio(), de = Math.max(0, c - Math.ceil(x / this.passo) - 1), ate = Math.min(this.dados.length - 1, c + Math.ceil((this.largura - x - this.aberta) / this.passo) + 1); for (const [i, e] of this.nos) if (i < de - 4 || i > ate + 4) { e.remove(); this.nos.delete(i); }
+    for (let i = de; i <= ate; i++) if (!this.nos.has(i)) { const e = cria('vtr'); e.style.zIndex = i + 1; e.append(this.desenha(this.dados[i])); this.vira(e, i, true); this.trilho.append(e); this.nos.set(i, e); }
+    if (ja) { this.trilho.style.transition = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { this.trilho.style.transition = ''; })); } for (const [i, e] of this.nos) this.vira(e, i, ja);
+    this.trilho.style.transform = `translate3d(${(x - c * this.passo).toFixed(3)}rem,0,0)`; const e = this.nos.get(c); if (e) e.classList.add('aberto'); clearTimeout(this.tf); this.tf = setTimeout(() => { for (const [i, n] of this.nos) if (i !== this.c) n.classList.remove('aberto'); }, 300);      // a que fecha so e cortada depois de coberta
+    if (this.aoMudar) this.aoMudar(this.dados[c], c); clearTimeout(this.t); const pinta = () => { for (const n of this.nos.values()) for (const i of n.querySelectorAll('img[data-src]')) { i.src = i.dataset.src; i.removeAttribute('data-src'); } }; if (solta) this.t = setTimeout(pinta, 140); else pinta();
+  }
+  vira(e, i, ja) { const v = i > this.c; if (e.depois === v) return; e.depois = v; e.style.transition = ja ? 'none' : ''; e.style.transform = `translate3d(${(i * this.passo + (v ? this.aberta - this.passo + 0.25 : 0)).toFixed(3)}rem,0,0)`; }
+  no() { return this.nos.get(this.c); }
+  foca(sim) { this.focada = sim; const e = this.no(); if (e) e.classList.toggle('foco', sim); }
+  vai(c, solta, ja) { if (c === this.c) return; const f = this.focada, e = this.no(); if (e) e.classList.remove('foco'); this.c = c; this.janela(solta, ja); if (f) this.foca(true); }
+  tecla(dir, presa) { const d = dir === 'dir' ? 1 : dir === 'esq' ? -1 : 0, c = this.c + d; if (!d) return false; if (c < 0) return false; if (c >= this.dados.length) return 'fim'; this.vai(c, presa); return true; }
+  ok() { this.aoOk(this.dados[this.c], this.c); }
+  faixa() { return [0, 1]; }                                        // cabe inteira na tela: nunca rola
+}
+/* barra de letras embaixo da vitrine: andar nela ja leva a vitrine junto; OK ou cima volta para as capas */
+export class Letras extends Fileira {
+  constructor(el, itens, aoAndar) { super(el, itens); this.aoAndar = aoAndar; }
+  marca(l) { this.itens.forEach((i, k) => { const s = i.letra === l; i.el.classList.toggle('esta', s); if (s && !this.focada) this.c = k; }); }
+  foca(sim) { this.focada = sim; super.foca(sim); }
+  tecla(dir) { const x = super.tecla(dir); if (x === true) this.aoAndar(this.item); return x; }
+  faixa() { return [0, 1]; }
+}
+
 /* ---------- linhas de musica. titulos: { indice: elemento } entra antes da linha. Direita abre as opcoes da linha */
 export class Lista {
   constructor(el, dados, { altura = 3, alturaTitulo = 3.2, titulos = {}, desenha, ok, opcoes, c = 0 }) {
