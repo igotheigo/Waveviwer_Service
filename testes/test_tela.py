@@ -606,6 +606,72 @@ def vista(pg, u, v):
     pg.request.patch(u + "api/me/prefs", data=json.dumps({"vista": v}), headers={"X-WV": "1", "Content-Type": "application/json"})
 
 
+def cores(b, u, estado):
+    """A pagina de um album nunca mostra a cor de outro. No Android, um fundo que muda aos poucos (transition) deixava pedacos da tela presos na cor do album anterior."""
+    c = b.new_context(viewport={"width": 412, "height": 892}, is_mobile=True, has_touch=True, locale="pt-BR", service_workers="block", storage_state=estado)
+    pg = vigia(c.new_page())
+    hx = lambda h: "rgb(%d, %d, %d)" % tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))  # noqa: E731
+    al = json.loads(pg.request.get(u + "api/albuns").text())["albuns"]
+    cor = {a["id"]: a["cores"]["fundo"] for a in al}
+    unicos = list({v: k for k, v in cor.items()}.values())
+    A1, A2, A3 = unicos[:3]
+    H = {"X-WV": "1", "Content-Type": "application/json"}
+    lista = lambda n, a: json.loads(pg.request.post(u + "api/playlists", headers=H, data=json.dumps({"nome": n, "faixas": [x["id"] for x in json.loads(pg.request.get(u + "api/albuns/%d" % a).text())["lista"]][:2]})).text())["id"]  # noqa: E731
+    L1, L2 = lista("Cor um", A1), lista("Cor dois", A2)
+    pg.route("**/api/albuns/*", lambda r: (time.sleep(0.3), r.continue_()))             # rede lenta: da tempo de ver a cor errada
+    pg.route("**/api/playlists/*", lambda r: (time.sleep(0.3), r.continue_()))
+    GRAVA = """([q,h])=>{ window.__q=[]; window.__n=(window.__n||0)+1; const n=__n, e=document.querySelector(q), f=()=>{ if(n!==__n) return; if(!e.hidden) __q.push(getComputedStyle(e).backgroundColor); requestAnimationFrame(f)}; location.hash=h; addEventListener('hashchange',()=>requestAnimationFrame(f),{once:true}); }"""
+
+    def troca(q, h):
+        pg.evaluate(GRAVA, [q, h])
+        pg.wait_for_timeout(250)
+        pg.wait_for_selector(q + " .conteudo h1")
+        pg.wait_for_timeout(700)
+        return list(dict.fromkeys(pg.evaluate("__q")))
+    pg.goto(u + "#/album/%d" % A1)
+    pg.wait_for_selector("#album .toca")
+    neutro = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+    v = troca("#album", "#/album/%d" % A2)
+    ver("album que nenhuma lista mostrou ainda: abre neutro e vai direto para a cor dele", v == [neutro, hx(cor[A2])], (v, cor[A1], cor[A2]))
+    pg.evaluate("location.hash='#/albuns'")
+    pg.wait_for_timeout(700)
+    v = troca("#album", "#/album/%d" % A3)
+    ver("album conhecido: so a cor dele, desde o primeiro quadro", v == [hx(cor[A3])], (v, cor[A2], cor[A3]))
+    ver("barra do celular na cor do album", pg.get_attribute("meta[name=theme-color]", "content") == cor[A3])
+    pg.evaluate("location.hash='#/playlists'")
+    pg.wait_for_timeout(700)
+    v1 = troca("#playlist", "#/playlist/%d" % L1)
+    v2 = troca("#playlist", "#/playlist/%d" % L2)
+    ver("playlist: so a cor dela, desde o primeiro quadro", (v1, v2) == ([hx(cor[A1])], [hx(cor[A2])]), (v1, v2))
+    presos = pg.evaluate("""()=>{ const r=[]; for(const f of document.styleSheets) for(const x of f.cssRules){ if(!x.style||!x.selectorText) continue; const t=x.style.transitionProperty||'', b=x.style.background+x.style.backgroundColor; if(/background|all/.test(t) && /var\\(--fundo\\)/.test(b) && !/color-mix/.test(b)) r.push(x.selectorText) } return r }""")
+    ver("nenhum fundo de album muda aos poucos", not presos, presos)
+    # musicas de albuns diferentes: o fundo ja e o novo, e a cor velha some por cima dele, por opacidade
+    pg.request.post(u + "api/playlists/%d/faixas" % L1, headers=H, data=json.dumps({"album": A2}))
+    troca("#playlist", "#/playlist/%d" % L1)
+    pg.click("#playlist .soltas li:nth-child(2) .faixa")
+    pg.wait_for_function("wv.som.tocando", timeout=15000)
+    pg.wait_for_timeout(600)
+    pg.click(".proxima")
+    pg.wait_for_selector("#tocador>.cor-velha", state="attached", timeout=5000)
+    v = pg.evaluate("[getComputedStyle(document.querySelector('#tocador')).backgroundColor, document.querySelector('.cor-velha').style.background]")
+    ver("tocador: cor nova no fundo, a velha some por cima", v == [hx(cor[A2]), hx(cor[A1])], v)
+    pg.wait_for_function("!document.querySelector('.cor-velha')", timeout=5000)
+    foto(pg, "cores-tocador")
+    # com o tocador aberto, a pagina que ficou atras nao muda a cor da barra do celular
+    pg.evaluate("location.hash='#/album/%d'" % A3)
+    pg.wait_for_selector("#album .conteudo h1")
+    pg.wait_for_timeout(600)
+    pg.evaluate("location.hash='#/tocando'")
+    pg.wait_for_function("document.body.classList.contains('com-tocador')")
+    pg.evaluate("dispatchEvent(new Event('wv-rede'))")
+    pg.wait_for_timeout(900)
+    ver("tocador aberto: a barra do celular fica na cor dele", pg.get_attribute("meta[name=theme-color]", "content") == cor[A2], (pg.get_attribute("meta[name=theme-color]", "content"), cor[A2], cor[A3]))
+    pg.evaluate("wv.som.pausar()")
+    for n in (L1, L2):
+        pg.request.delete(u + "api/playlists/%d" % n, headers=H)
+    c.close()
+
+
 def vitrine(b, u, estado):
     """Aba Albuns em vitrine: tela em pe (capas para tras, letras na direita), deitada (de lado, letras embaixo) e TV."""
     nomes = ["%s %s" % (x, y) for x in "Alma Brisa Cais Dona Eco Farol Gil Horta Ilha Lina Oca Pedra Rosa Trio Zeca".split() for y in ("Azul", "do Norte")]
@@ -1519,6 +1585,7 @@ with sync_playwright() as p:
     q.click(".destaque .toca")
     q.wait_for_function("wv.som.tocando", timeout=9000)
     ver("movimento reduzido: disco parado e musica tocando", q.evaluate("wv.v.vel.x") == 0 and q.evaluate("wv.v.t") > 2)
+    cores(b, U, c2.storage_state())
     lados_e_tv(b)
     offline(b)
     ver("nenhum erro na pagina", not ERR, ERR[:5])

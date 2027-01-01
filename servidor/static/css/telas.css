@@ -10,7 +10,7 @@
 .cartao .selo{position:absolute;left:.45rem;bottom:.45rem;z-index:1;background:rgb(12 12 14/.82);color:#fff;font-size:.72rem;box-shadow:none}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.4rem,42vw),1fr));gap:1.3rem 1rem}.grade .cartao{content-visibility:auto;contain-intrinsic-size:auto 13rem}.nada{grid-column:1/-1;padding:3rem 0;text-align:center}
 /* ---- lobby */
-.destaque{position:relative;background:var(--fundo);color:var(--texto);padding:calc(1.6rem + env(safe-area-inset-top)) 1.3rem 1.9rem;overflow:hidden;display:grid;gap:1.5rem;transition:background-color .5s}
+.destaque{position:relative;background:var(--fundo);color:var(--texto);padding:calc(1.6rem + env(safe-area-inset-top)) 1.3rem 1.9rem;overflow:hidden;display:grid;gap:1.5rem}
 .peca{position:relative;width:min(64vw,40dvh);margin-left:max(0px,calc(50% - min(64vw,40dvh)*.62))}.peca .capa{z-index:1;border-radius:.4rem;box-shadow:0 1rem 2.6rem rgb(0 0 0/.34)}
 /* o disco saindo da capa: album comecado */
 .saindo{position:absolute;top:2.5%;left:27%;width:95%;height:95%;border-radius:50%;background-size:cover;background-position:center;box-shadow:0 .6rem 1.6rem rgb(0 0 0/.3);-webkit-mask:radial-gradient(circle,transparent 1.2%,#000 1.6%);mask:radial-gradient(circle,transparent 1.2%,#000 1.6%);animation:gira 14s linear infinite}
@@ -52,7 +52,7 @@
 /* ---- barra de baixo */
 #pe{position:fixed;left:50%;translate:-50%;bottom:calc(.8rem + env(safe-area-inset-bottom));z-index:20;width:min(29rem,calc(100% - 1.6rem));display:grid;gap:.5rem;transition:opacity .2s}.com-tocador #pe{opacity:0;pointer-events:none}
 #barra{display:grid;grid-template-columns:repeat(4,1fr);border-radius:2rem;padding:.28rem}#barra a{display:grid;justify-items:center;gap:.05rem;padding:.42rem 0 .38rem;border-radius:1.7rem;font-size:.8rem;font-weight:600;letter-spacing:.005em;color:var(--texto2);transition:transform .1s ease-out,background-color .2s,color .2s}#barra a:active{transform:scale(.96)}#barra [aria-current]{color:var(--texto);background:color-mix(in srgb,var(--texto) 10%,transparent)}
-#mini{position:relative;display:flex;align-items:center;gap:.3rem;height:3.9rem;padding:0 .55rem 0 .5rem;border-radius:1.95rem;background:var(--fundo);color:var(--texto);box-shadow:0 0 0 1px color-mix(in srgb,var(--texto) 14%,transparent),0 10px 30px rgb(0 0 0/.26);overflow:hidden;transition:background-color .4s}
+#mini{position:relative;isolation:isolate;display:flex;align-items:center;gap:.3rem;height:3.9rem;padding:0 .55rem 0 .5rem;border-radius:1.95rem;background:var(--fundo);color:var(--texto);box-shadow:0 0 0 1px color-mix(in srgb,var(--texto) 14%,transparent),0 10px 30px rgb(0 0 0/.26);overflow:hidden}
 .mini-abre{flex:1;min-width:0;display:flex;align-items:center;gap:.8rem;height:100%;transition:opacity .1s}.mini-abre:active{opacity:.6}.mini-abre span{min-width:0}.mini-abre b,.mini-abre small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}.mini-abre b{font-weight:650}.mini-abre small{color:var(--texto2);font-size:.86rem}
 .mini-disco{flex:none;width:2.95rem;height:2.95rem;border-radius:50%;background:center/cover;-webkit-mask:radial-gradient(circle,transparent 6%,#000 8%);mask:radial-gradient(circle,transparent 6%,#000 8%);animation:gira 5.6s linear infinite paused}.gira .mini-disco{animation-play-state:running}
 .mini-fio{position:absolute;left:1.9rem;right:1.9rem;bottom:0;height:.17rem;background:linear-gradient(90deg,var(--forte) calc(var(--p,0)*100%),color-mix(in srgb,var(--texto) 16%,transparent) 0)}

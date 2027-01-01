@@ -42,11 +42,22 @@ export function aplicarPrefs() {
   dispatchEvent(new Event('wv-tema'));
 }
 escuro.addEventListener('change', aplicarPrefs);
+export const corDaPagina = (cor) => { if (!document.body.classList.contains('com-tocador')) corDaBarra(cor); };      // com o tocador aberto, a barra do celular e dele
 export const corDaBarra = (cor) => { $('meta[name=theme-color]').content = cor || (document.documentElement.dataset.tema === 'escuro' ? '#0d0d0f' : '#ffffff'); };
 
 /* ---------------- cores do album: pintam qualquer pedaco da tela */
 export function despinta(e) { e.removeAttribute('style'); e.classList.remove('pintado'); return e; }
 export function pinta(e, c) { for (const k of ['fundo', 'texto', 'texto2', 'forte', 'no_forte', 'corpo', 'corpo2', 'na_corpo']) e.style.setProperty('--' + k.replace('_', '-'), c[k]); e.style.setProperty('--ponta', c.forte); e.style.colorScheme = c.claro ? 'light' : 'dark'; e.classList.add('pintado'); return e; }
+/* cores que ja apareceram em alguma lista ('album:12', 'lista:5'): a pagina abre direto com a cor dela, sem mostrar antes a do album anterior */
+const CORES = new Map();
+export const aprenderCores = (tipo, l) => { for (const x of l) { const c = x && (x.cores || x.capas?.[0]?.cores); if (c) CORES.set(`${tipo}:${x.id}`, c); } };
+export const abrirComCor = (e, chave, outra) => { const c = CORES.get(chave); if (outra) { if (c) pinta(e, c); else despinta(e); } if (c) corDaPagina(c.fundo); };
+/* A cor troca de uma vez, nunca com transition no fundo: no Android, pedacos da tela ficavam presos na cor antiga. Onde a troca pede suavidade
+   (o tocador), a cor velha fica numa folha por cima do fundo, atras de tudo, que some por opacidade */
+export function repinta(e, c, suave) {
+  const velha = suave && !reduz() && getComputedStyle(e).backgroundColor; e.querySelector(':scope>.cor-velha')?.remove(); pinta(e, c); if (!velha) return;
+  const f = el('<i class="cor-velha" aria-hidden="true"></i>'); f.style.background = velha; e.append(f); f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, easing: 'ease-out', fill: 'forwards' }).finished.catch(() => {}).then(() => f.remove());
+}
 export const urlCapa = (h, t = 'p') => `/capas/${h}-${t}.jpg`;
 /* sem capa: um desenho feito so das cores e do nome, igual em todo lugar */
 export function capaSemImagem(a) {

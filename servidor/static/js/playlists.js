@@ -1,5 +1,5 @@
 /* Aba Playlists: as fixas (Favoritos, Avaliadas, Mais ouvidas), as da pessoa e as compartilhadas pelas outras contas. */
-import { $, $$, Mola, Rastro, S, api, aviso, cartao, confirma, corDaBarra, daCapa, despinta, el, erroNaTela, esc, folha, ic, imgCapa, pinta, plural, relogio, srcCapa, tempo, urlCapa } from './nucleo.js';
+import { $, $$, Mola, Rastro, S, abrirComCor, api, aprenderCores, aviso, cartao, confirma, corDaPagina, daCapa, despinta, el, erroNaTela, esc, folha, ic, imgCapa, pinta, plural, relogio, srcCapa, tempo, urlCapa } from './nucleo.js';
 import { som } from './som.js';
 import { tocarLista } from './tocador.js';
 import { botaoBaixar } from './baixar.js';
@@ -18,7 +18,7 @@ const linhaDe = (p) => (p.id === 'favoritos' || p.id === 'avaliadas' ? plural(p.
 
 /* ---------------- a aba */
 export async function telaPlaylists(raiz) {
-  let d; try { d = await api('GET', '/api/playlists'); } catch (e) { if (!raiz.dataset.pronta) erroNaTela(raiz, e, () => telaPlaylists(raiz)); else aviso(e.message); return; } if (S.rota !== 'playlists') return;
+  let d; try { d = await api('GET', '/api/playlists'); } catch (e) { if (!raiz.dataset.pronta) erroNaTela(raiz, e, () => telaPlaylists(raiz)); else aviso(e.message); return; } aprenderCores('lista', [...d.fixas, ...d.minhas, ...d.outras]); if (S.rota !== 'playlists') return;
   const c = (p, extra) => `<a class="cartao" href="#/playlist/${p.id}">${capaLista(p)}<b>${esc(p.nome)}</b><small>${esc(extra || linhaDe(p))}</small></a>`, y = raiz.scrollTop;
   raiz.innerHTML = `<div class="miolo"><header class="cabeca"><h1>Playlists</h1>${d.fora ? '' : `<button type="button" class="redondo leve nova" aria-label="Criar playlist">${ic('mais')}</button>`}</header>
     ${d.fora && !d.fixas.length && !d.minhas.length && !d.outras.length ? vazio('Nenhuma playlist baixada neste celular.') : ''}<div class="fixas">${d.fixas.map((p) => c(p)).join('')}</div>${d.fora && !d.minhas.length ? '' : '<h2>Suas playlists</h2>'}${d.minhas.length ? `<div class="grade">${d.minhas.map((p) => c(p, linhaDe(p) + (p.publica ? ', compartilhada' : ''))).join('')}</div>` : d.fora ? '' : '<div class="convite"><p>Junte músicas de álbuns diferentes numa lista sua.</p><button type="button" class="bt forte nova">Criar playlist</button></div>'}
@@ -45,10 +45,10 @@ export async function porEmPlaylist(oque, nome) {
 /* ---------------- uma playlist */
 const ABA = {};
 export async function telaPlaylist(raiz) {
-  const id = S.arg, fixa = FIXAS[id], outra = raiz.dataset.id !== id; if (outra) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; despinta(raiz); }
+  const id = S.arg, fixa = FIXAS[id], outra = raiz.dataset.id !== id; if (outra) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; } abrirComCor(raiz, 'lista:' + id, outra);
   let d; try { d = await api('GET', fixa ? fixa[2] : '/api/playlists/' + id); } catch (e) { erroNaTela(raiz, e, () => telaPlaylist(raiz)); return; } if (S.rota !== 'playlist' || S.arg !== id) return;
-  if (id === 'favoritos') aprenderFavoritos(d); else aprenderFaixas(d.faixas); for (const f of d.faixas) f.alb = d.discos[f.album];
-  const p = fixa ? { id, nome: fixa[0], capas: d.faixas.length ? [d.faixas[0].alb] : d.albuns?.length ? [d.albuns[0]] : [], foto: '' } : d, cor = p.cores || p.capas[0]?.cores; if (cor) { pinta(raiz, cor); corDaBarra(cor.fundo); } else { despinta(raiz); corDaBarra(''); }
+  if (id === 'favoritos') aprenderFavoritos(d); else aprenderFaixas(d.faixas); for (const f of d.faixas) f.alb = d.discos[f.album]; aprenderCores('album', [...Object.values(d.discos), ...(d.albuns || [])]);
+  const p = fixa ? { id, nome: fixa[0], capas: d.faixas.length ? [d.faixas[0].alb] : d.albuns?.length ? [d.albuns[0]] : [], foto: '' } : d, cor = p.cores || p.capas[0]?.cores; if (cor) { aprenderCores('lista', [{ id, cores: cor }]); pinta(raiz, cor); corDaPagina(cor.fundo); } else { despinta(raiz); corDaPagina(''); }
   const partes = id === 'favoritos' ? [['faixas', 'Músicas'], ['albuns', 'Álbuns'], ['artistas', 'Artistas']] : id === 'avaliadas' ? [['faixas', 'Músicas'], ['albuns', 'Álbuns']] : [['faixas', '']];
   if (!ABA[id] || (outra && !d[ABA[id]].length)) ABA[id] = (partes.find(([k]) => d[k].length) || partes[0])[0];
   const seg = d.faixas.reduce((s, f) => s + f.duracao, 0), y = raiz.scrollTop, meta = [partes.length > 1 ? '' : d.faixas.length ? `${musicas(d.faixas.length)}, ${tempo(seg)}` : 'Vazia', fixa ? '' : !p.minha ? `de ${p.dono}` : p.publica ? 'Compartilhada' : ''].filter(Boolean).join(' · ');

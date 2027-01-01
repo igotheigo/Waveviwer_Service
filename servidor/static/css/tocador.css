@@ -1,5 +1,5 @@
 /* A tela do toca-discos. Tudo pintado com a cor do album. */
-#tocador{position:fixed;inset:0;z-index:30;background:var(--fundo);color:var(--texto);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden;will-change:transform;transition:background-color .5s}
+#tocador{position:fixed;inset:0;z-index:30;background:var(--fundo);color:var(--texto);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden;will-change:transform}
 .toc-topo{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:calc(.7rem + env(safe-area-inset-top)) 1rem 0;touch-action:none}.toc-modo{font-weight:650;font-size:1rem;letter-spacing:-.005em;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
 .toc-palco{position:relative;min-height:0}.toc-palco .vit{position:absolute;inset:0}
 .toc-info{position:relative;z-index:1;width:100%;max-width:34rem;margin:0 auto;padding:.2rem 1.4rem calc(1.1rem + env(safe-area-inset-bottom))}

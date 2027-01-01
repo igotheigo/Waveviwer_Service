@@ -22,7 +22,7 @@ Dados em `/data`: `waveviwer.db`, `secret.key`, `capas/` (reduzidas), `convertid
 - `tocador.js` - tela do toca-discos e barrinha; liga `som.js` a `vitrola.js`
 - `app.js` - rotas (`#/`, `#/albuns`, `#/artista/NOME`, `#/album/ID`, `#/playlists`, `#/playlist/ID` (ID número ou `favoritos`, `avaliadas`, `mais-ouvidas`), `#/tocando`, `#/ajustes`, `#/contas`), lobby, biblioteca, página do álbum
 - `ajustes.js` - entrar, ajustes, biblioteca (ADM), contas (ADM)
-- `nucleo.js` - pedidos, avisos, folhas, ícones, formatos, `pinta` (cores do álbum em qualquer pedaço da tela)
+- `nucleo.js` - pedidos, avisos, folhas, ícones, formatos, `pinta` (cores do álbum em qualquer pedaço da tela), `aprenderCores`/`abrirComCor` (a página já abre na cor certa), `repinta` (troca suave, por opacidade)
 
 **servidor/static/sw.js** - guarda a casca do app (rede primeiro, cópia quando a rede falta ou trava) e entrega as capas dos baixados (cache `wv-capas`, que o `baixados.js` enche)
 

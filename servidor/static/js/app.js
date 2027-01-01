@@ -1,5 +1,5 @@
 /* Liga as telas (rotas) e desenha o lobby, a biblioteca e a pagina do album. */
-import { $, $$, NIVEL, S, api, aplicarPrefs, aviso, cartao, corDaBarra, daCapa, el, erroNaTela, esc, espera, faltam, folha, formato, guardarPrefs, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
+import { $, $$, NIVEL, S, abrirComCor, api, aplicarPrefs, aprenderCores, aviso, cartao, corDaBarra, corDaPagina, daCapa, el, erroNaTela, esc, espera, faltam, folha, formato, guardarPrefs, ic, imgCapa, khz, pinta, plural, relogio, prefs, srcCapa, tempo, tituloParte } from './nucleo.js';
 import { abre, escutaViva, fecha, montarTocador, reiniciarTocador, tocarAlbum, tocarSolta, voltarAoDisco } from './tocador.js';
 import { som } from './som.js';
 import { Vitrine, letraDe } from './vitrine.js';
@@ -13,14 +13,14 @@ import { botaoBaixar, montarSemRede } from './baixar.js';
 
 S.passos = 0;
 const telas = ['entrar', 'lobby', 'albuns', 'album', 'playlists', 'playlist', 'ajustes', 'contas'], onde = {}, rolou = {};
-const abrirAlbum = async (id) => { const a = await api('GET', '/api/albuns/' + id); aprenderAlbum(a); return a; };
+const abrirAlbum = async (id) => { const a = await api('GET', '/api/albuns/' + id); aprenderAlbum(a); aprenderCores('album', [a]); return a; };
 async function continuar(id, de, op) { if (escutaViva(id) && !op) { voltarAoDisco(); return; } som.liberar(); try { tocarAlbum(await abrirAlbum(id), { de, ...op }); } catch (e) { aviso(e.message); } }
 
 /* ---------------- lobby: o que voce esta ouvindo vem primeiro, grande */
 let relendo = 0;
 async function telaLobby(raiz) {
   let d; try { d = await api('GET', '/api/lobby'); } catch (e) { if (!raiz.dataset.pronta) erroNaTela(raiz, e, () => telaLobby(raiz)); else aviso(e.message); return; }
-  if (S.rota !== 'lobby') return;
+  aprenderCores('album', [...d.ouvindo, ...d.novos, ...d.ouvidos, ...(d.baixados || []), d.sugestao]); if (S.rota !== 'lobby') return;
   for (const a of d.ouvindo) Object.assign(a.escuta, escutaViva(a.id)); const vivo = d.ouvindo.findIndex((a) => a.escuta.viva); if (vivo > 0) d.ouvindo.unshift(...d.ouvindo.splice(vivo, 1));
   const [h, ...outros] = d.ouvindo, t = d.sugestao, x = h || t; let html = '';
   const falta = (e) => faltam(e.total - e.ouvido), assin = JSON.stringify([d.ouvindo.map((a) => a.id), !h && t && t.id, d.novos.map((a) => a.id), d.ouvidos.map((a) => [a.id, a.vezes]), (d.baixados || []).map((a) => a.id), d.lendo, d.aviso, d.fora]);
@@ -37,7 +37,7 @@ async function telaLobby(raiz) {
   html += trilho('Chegaram agora', d.novos.map((a) => cartao(a))) + trilho('Já ouvidos', d.ouvidos.map((a) => cartao(a, a.vezes > 1 ? `${a.vezes} vezes` : a.artista)));
   const y = raiz.scrollTop, novo = el(`<div class="rolo-lobby">${html}</div>`), dest = $('.destaque', novo); if (dest) pinta(dest, x.cores);      // pinta antes de entrar na tela: sem piscar
   raiz.replaceChildren(novo); raiz.scrollTop = raiz.dataset.pronta ? y : 0; raiz.dataset.pronta = 1;
-  if (dest) { if (S.rota === 'lobby' && !document.body.classList.contains('com-tocador')) corDaBarra(x.cores.fundo); } S.corLobby = x && x.cores.fundo;
+  if (dest) { if (S.rota === 'lobby') corDaPagina(x.cores.fundo); } S.corLobby = x && x.cores.fundo;
   raiz.onclick = (e) => {
     const b = e.target.closest('button'), c = e.target.closest('[data-id]'); if (!b || !c) return; const id = +c.dataset.id, a = [...d.ouvindo, t].find((q) => q && q.id === id);
     if (b.classList.contains('toca')) continuar(id, daCapa($('.capa', c))); else if (b.classList.contains('mais')) opcoes(a, () => telaLobby(raiz));
@@ -98,7 +98,7 @@ async function telaAlbuns(raiz) {
     cx.onclick = async (e) => { const b = e.target.closest('.musica'); if (!b) return; som.liberar(); try { const a = await abrirAlbum(b.dataset.a); tocarSolta(a, Math.max(0, a.lista.findIndex((f) => f.id === +b.dataset.f)), daCapa($('img', b))); } catch (q2) { aviso(q2.message); } };
   }
   F.artista = S.arg ? decodeURIComponent(S.arg) : ''; if (F.artista && F.texto) { F.texto = ''; $('input', raiz).value = ''; $('.achadas', raiz).innerHTML = ''; }
-  mostrar(); try { const d = await api('GET', '/api/albuns'); aprenderBiblioteca(d); todos = d.albuns; mostrar(); } catch (e) { if (!todos) { delete raiz.dataset.pronta; erroNaTela(raiz, e, () => telaAlbuns(raiz)); } }
+  mostrar(); try { const d = await api('GET', '/api/albuns'); aprenderBiblioteca(d); aprenderCores('album', d.albuns); todos = d.albuns; mostrar(); } catch (e) { if (!todos) { delete raiz.dataset.pronta; erroNaTela(raiz, e, () => telaAlbuns(raiz)); } }
 }
 
 /* ---------------- pagina do album */
@@ -113,9 +113,9 @@ function blocoQualidade(a) {
 const marcasDe = (f) => `${ehFavorito('faixa', f.id) ? `<em class="amada" aria-label="Favorita">${ic('coracao')}</em>` : ''}${notinha(notaDe('faixa', f.id))}`;
 function mediaDe(a) { const n = a.lista.map((f) => notaDe('faixa', f.id)).filter(Boolean); return n.length ? `Média das músicas: <b>${numero(n.reduce((x, y) => x + y, 0) / n.length)}</b>, com ${n.length === a.lista.length ? 'todas' : `${n.length} de ${a.lista.length}`} avaliadas` : ''; }
 async function telaAlbum(raiz) {
-  const id = +S.arg; if (raiz.dataset.id !== String(id)) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; raiz.classList.remove('pintado'); }
+  const id = +S.arg, outro = raiz.dataset.id !== String(id); if (outro) { raiz.innerHTML = ''; raiz.dataset.id = id; raiz.scrollTop = 0; } abrirComCor(raiz, 'album:' + id, outro);
   let a; try { a = await abrirAlbum(id); } catch (e) { erroNaTela(raiz, e, () => telaAlbum(raiz)); return; } if (S.rota !== 'album' || +S.arg !== id) return;
-  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaBarra(a.cores.fundo); const tits = titulosDe(a.lista);
+  const viva = escutaViva(id); if (viva) a.escuta = { vezes: 0, ...a.escuta, ...viva }; const e = a.escuta, segue = !!viva || e && e.no_lobby && e.longe > 0, misto = a.qualidade.length > 1; pinta(raiz, a.cores); corDaPagina(a.cores.fundo); const tits = titulosDe(a.lista);
   const y = raiz.scrollTop;
   raiz.innerHTML = `<div class="pag-album"><div class="lado"><div class="capa grande">${imgCapa(a, 'g')}</div></div><div class="conteudo">
     <header><h1>${esc(a.nome)}</h1><p class="de"><a href="#/artista/${encodeURIComponent(a.artista)}">${esc(a.artista)}</a></p><p class="meta">${[a.ano || '', a.discos > 1 ? plural(a.discos, 'disco', 'discos') : '', plural(a.faixas, 'faixa', 'faixas'), tempo(a.duracao), e && e.vezes ? `ouvido inteiro ${plural(e.vezes, 'vez', 'vezes')}` : ''].filter(Boolean).join(' · ')}</p></header>

@@ -1,5 +1,5 @@
 /* A tela do toca-discos e a barrinha. Liga o motor de som (som.js) ao desenho (vitrola.js): a musica so entra quando a agulha encosta. */
-import { $, Mola, tituloParte, S, api, aviso, corDaBarra, elastico, el, esc, espera, faltam, folha, guardarPrefs, ic, imgCapa, pinta, plural, prefs, puxar, qualidade, reduz, relogio, srcCapa, tempo } from './nucleo.js';
+import { $, Mola, tituloParte, S, api, aviso, corDaBarra, elastico, el, esc, espera, faltam, folha, guardarPrefs, ic, imgCapa, plural, prefs, puxar, qualidade, reduz, relogio, repinta, srcCapa, tempo } from './nucleo.js';
 import { Vitrola } from './vitrola.js';
 import { agulha, prepararAgulha, som } from './som.js';
 import { porEmPlaylist } from './playlists.js';
@@ -153,7 +153,7 @@ function mostraArrasto(f) {
 }
 function atualiza() {
   const a = som.album, d = som.disco; document.body.classList.toggle('com-mini', !!a); mini.hidden = !a; if (!a) return;
-  if (raiz.dataset.album !== String(d.id)) { raiz.dataset.album = d.id; pinta(raiz, d.cores); pinta(mini, d.cores); v.recolorir(); $('.mini-disco', mini).style.backgroundImage = `url("${srcCapa(d)}")`; if (aberto) corDaBarra(d.cores.fundo); }
+  if (raiz.dataset.album !== String(d.id)) { const suave = !tv && !!raiz.dataset.album; raiz.dataset.album = d.id; repinta(raiz, d.cores, suave && aberto); repinta(mini, d.cores, suave && !aberto); v.recolorir(); $('.mini-disco', mini).style.backgroundImage = `url("${srcCapa(d)}")`; if (aberto) corDaBarra(d.cores.fundo); }
   const f = som.faixa, album = som.modo === 'album', toca = som.querTocar || !!v.chegando;
   raiz.classList.toggle('modo-album', album); raiz.classList.toggle('esperando', !!som.esperando);
   const l = lado(), espera = esperaVirar && discoDe !== chave() && !v.chegando, ant = espera && lados(a)[l.k - 1], b2 = $('.virar', raiz); if (!espera) esperaVirar = false;

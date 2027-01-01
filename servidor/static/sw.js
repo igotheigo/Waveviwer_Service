@@ -1,6 +1,6 @@
 /* A casca (pagina, estilos, codigo): rede primeiro; sem rede, ou com a rede travada, a ultima copia. As capas dos albuns baixados saem do cache
    'wv-capas', que o baixados.js enche e esvazia. Musicas ficam no IndexedDB, e contas nunca passam por aqui. */
-const CASCA = 'wv-casca-11', CAPAS = 'wv-capas';
+const CASCA = 'wv-casca-12', CAPAS = 'wv-capas';
 const ARQ = ['/', '/css/base.css', '/css/telas.css', '/css/vitrine.css', '/css/vitrola.css', '/css/tocador.css', '/js/app.js', '/js/nucleo.js', '/js/mola.js', '/js/vitrine.js', '/js/vitrola.js', '/js/braco.js', '/js/lados.js', '/js/tv.js', '/js/som.js', '/js/gosto.js', '/js/playlists.js', '/js/tocador.js', '/js/baixados.js', '/js/baixar.js', '/js/ajustes.js', '/icones/icone.svg', '/manifest.webmanifest'];
 let travada = false;                                        // a pagina nao chegou a tempo: o resto da casca tambem sai da copia, para nao misturar versoes
 const copia = (p) => caches.open(CASCA).then((c) => c.match(p, { ignoreVary: true }));

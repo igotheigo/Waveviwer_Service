@@ -143,3 +143,10 @@ Serviço parecido com o Navidrome, só que melhor: foco no visual e em ouvir ál
 - Medido aqui: a versão mais leve leva cerca de 10 s por música de 4 minutos para ficar pronta no servidor.
 - Sem https o navegador não guarda nada: pelo endereço http o botão explica isso.
 - NÃO verificado em aparelho real: Hermit e Chrome do Moto G56 (espaço que o Android libera, tela acesa durante o download, tocar baixada com a tela apagada).
+
+### 01/01/2027 - versão 7.1: cores de outro álbum na página
+- O Igor mandou uma foto do Moto G56: a página do Aqualung com a parte de cima na cor certa e, a partir das faixas, um vermelho de outro álbum.
+- Causa no código: a página nova abria com a cor do álbum anterior (os valores ficavam no elemento) e mudava aos poucos, em 0,4 s. Reproduzido aqui em todas as trocas. As faixas novas chegavam a ser desenhadas com o fundo velho; no celular dele, parte da tela ficou nesse desenho. O pedaço preso em si não se repetiu aqui, sem aparelho Android.
+- Correção: nenhum fundo de álbum muda aos poucos; a página já abre com a cor do álbum (guardada das listas) ou neutra. No tocador e na barrinha a troca suave continua, feita por uma folha da cor velha que some por opacidade.
+- Junto: com o tocador aberto, a página de trás podia pôr a cor dela na barra do celular.
+- NÃO verificado em aparelho real.

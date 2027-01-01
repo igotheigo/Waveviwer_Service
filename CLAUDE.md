@@ -6,7 +6,7 @@
 4. **Onde a pessoa parou não se perde:** o id do álbum e da faixa sobrevive a etiqueta nova, pasta renomeada e disco desligado (testes cobrem isso).
 5. **As duas visões (45 graus e de cima) e os dois discos (capa inteira e vinil preto) são definitivos**, à escolha de quem usa, assim como os dois braços (curvo e reto) e virar o disco (não, sozinho, eu viro). **Só vira álbum que tem disco 1 e disco 2 de verdade**: nada de lado A e lado B, nem partir um disco ao meio. Mudança no toca-discos vale para todas as combinações. Com o tocador fechado ou a tela apagada, o disco nunca fica esperando alguém virar.
 6. **A música entra quando a agulha encosta**, no mesmo quadro. Sem ninguém olhando (tela apagada, tocador fechado), entra na hora.
-7. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria.
+7. **Cor vem da capa** (`cores.py`), com contraste garantido por teste. Resto do app: branco ou preto, sem cor própria. **Fundo com cor de álbum troca de uma vez, nunca com `transition`**: no Android, pedaços da tela ficavam presos na cor do álbum anterior. Página nova abre com `abrirComCor`; onde a troca pede suavidade (tocador, barrinha), `repinta`.
 8. **Hi-Res tem dois níveis** (ver README). Não usar o logotipo oficial, que é marca registrada.
 9. Cada pessoa só vê a própria escuta, os próprios favoritos, as próprias notas e as próprias playlists (menos as que alguém escolheu compartilhar, que os outros só ouvem). O ADM cuida das contas e não vê nada disso: não criar rota para isso.
 10. O repositório é **público**: nada de música, capa, senha, chave ou banco.
